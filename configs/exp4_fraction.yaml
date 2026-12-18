@@ -1,0 +1,17 @@
+name: exp4_fraction
+description: >
+  Controlled experiment: training-data fraction. Does the effect of each factor
+  (filter, weight decay) change when there is less or more training data?
+  Runs without weight decay are the slow ones; some may not grok within budget.
+base:
+  task: mul
+  optimizer: adam
+  lr: 1.0e-3
+  max_steps: 100000
+variants:
+  - {label: baseline, filter: none}
+  - {label: grokfast_ema, filter: ema, alpha: 0.98, lamb: 2.0}
+grid:
+  weight_decay: [0.0, 0.005]
+  train_frac: [0.3, 0.4, 0.5, 0.6, 0.7]
+seeds: [0, 1, 2]

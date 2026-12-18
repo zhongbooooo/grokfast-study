@@ -1,0 +1,17 @@
+name: exp5_operations
+description: >
+  Generalisation and failure cases: the same comparison (both with weight
+  decay 0.005) on five tasks. "poly" is x^2 + xy + y^2 mod 97, one of the
+  harder tasks of Power et al. (2022).
+base:
+  train_frac: 0.5
+  optimizer: adam
+  lr: 1.0e-3
+  weight_decay: 0.005
+  max_steps: 50000
+variants:
+  - {label: baseline, filter: none}
+  - {label: grokfast_ema, filter: ema, alpha: 0.98, lamb: 2.0}
+grid:
+  task: [add, sub, mul, div, poly]
+seeds: [0, 1, 2]

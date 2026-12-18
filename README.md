@@ -1,0 +1,146 @@
+# Where does Grokfast's 50× speed-up come from?
+
+**Deep Learning Project 3 (Fall 2026).** Team: *names here*. Report: *link here*.
+
+Grokfast (Lee et al., 2024) reports that amplifying the slow part of the
+gradient makes a small transformer "grok" modular multiplication about 50×
+faster. In the official README, however, the baseline is trained **without**
+weight decay while both Grokfast runs are trained **with** weight decay
+(0.01 for Grokfast-MA, 0.005 for Grokfast-EMA), and weight decay is itself a
+strong grokking accelerator. This repository separates the two effects.
+
+**Research questions**
+
+1. How much of the speed-up comes from the gradient filter and how much from the weight decay added with it? (2×2 factorial)
+2. With an equal tuning budget for both methods, how much advantage does Grokfast keep? (validation for selection, test for reporting)
+3. Does the answer change with the amount of training data or the arithmetic task?
+
+## Setup
+
+Python ≥ 3.10 and PyTorch ≥ 2.1. A single GPU (Colab T4 is enough) is
+recommended; the code also runs on CPU or Apple MPS, just more slowly.
+
+```bash
+pip install -r requirements.txt
+python -m pytest -q tests        # 15 checks, ~20 s on CPU
+```
+
+On Colab, open `notebooks/run_on_colab.ipynb`: it clones the repo, saves
+results to Google Drive (so a disconnect loses nothing) and runs every
+experiment in order.
+
+## One run
+
+```bash
+python run.py                                                    # official baseline: no filter, no weight decay
+python run.py filter=ema alpha=0.98 lamb=2 weight_decay=0.005 \
+       --label grokfast_ema --out results/manual/ema.json        # official Grokfast-EMA command
+```
+
+Any key of `DEFAULTS` in `grokstudy/train.py` can be set as `key=value`.
+
+## All experiments
+
+Each config in `configs/` is a set of runs. `sweep.py` runs them in parallel
+and resumes where it stopped (finished runs are skipped). One JSON per run is
+written to `results/<experiment>/`.
+
+| Config | Runs | Question it answers | Assignment task |
+|---|---|---|---|
+| `exp1_reproduce.yaml` | 9 | Do we reproduce the official 39,890 vs 790 / 910 steps? | Task 1 |
+| `exp2_factorial.yaml` | 20 | Filter on/off × weight decay on/off (EMA) | Task 2, controlled exp. |
+| `exp2b_factorial_ma.yaml` | 20 | The same 2×2 for Grokfast-MA | Task 2 |
+| `exp3_tuning.yaml` → `select_best` → final | 72 + 10 | Equal-budget tuning; select on val, report on test with new seeds | Task 3, fair comparison |
+| `exp4_fraction.yaml` | 60 | Training fraction 30–70% | Controlled exp. |
+| `exp5_operations.yaml` | 30 | + − × ÷ and x²+xy+y² | Failure cases |
+| `exp5b_grokfast_hparams.yaml` | 54 | Grokfast's α × λ, including unstable λ | Controlled exp., failure cases |
+
+```bash
+python sweep.py configs/exp2_factorial.yaml --dry-run       # list runs
+python sweep.py configs/exp2_factorial.yaml --workers 4     # run (4 processes share one GPU)
+```
+
+Fair-comparison pipeline (experiment 3):
+
+```bash
+python sweep.py configs/exp3_tuning.yaml --workers 4
+python -m analysis.select_best results/exp3_tuning --out configs/generated/exp3_final.yaml
+python sweep.py configs/generated/exp3_final.yaml --workers 4
+python -m analysis.summarize results/exp3_final --metric step_test95
+```
+
+## Tables and figures
+
+```bash
+python -m analysis.summarize results/exp2_factorial --md tables/exp2.md \
+    --pair baseline__weight_decay=0 grokfast_ema__weight_decay=0 \
+    --pair baseline__weight_decay=0.005 grokfast_ema__weight_decay=0.005 \
+    --pair baseline__weight_decay=0 baseline__weight_decay=0.005
+python -m analysis.plot curves  results/exp1_reproduce --out figures/fig1_curves.png
+python -m analysis.plot strip   results/exp2_factorial --x weight_decay --out figures/fig2_factorial.png
+python -m analysis.plot curves  results/exp2_factorial --metric weight_norm --out figures/fig_norm.png
+python -m analysis.plot ranked  results/exp3_tuning --out figures/fig3_tuning.png
+python -m analysis.plot line    results/exp4_fraction --x train_frac --style weight_decay --out figures/fig4_fraction.png
+python -m analysis.plot strip   results/exp5_operations --x task --out figures/fig5_operations.png
+python -m analysis.plot heatmap results/exp5b_grokfast_hparams --x lamb --y alpha --out figures/fig6_hparams.png
+```
+
+`--pair A B` prints the per-seed speed-up steps(A) / steps(B) and its
+geometric mean. Seeds are paired: the same seed gives the same data split,
+initialisation and minibatch order in every method.
+
+## Protocol
+
+* **Task and model** — exactly the official setup: x·y mod 97 with 0 ≤ x < 97, 0 < y < 97 (9,312 equations); 2-layer decoder-only transformer, width 128, 4 heads, 422,784 parameters; loss on the answer token only.
+* **Optimiser** — Adam, lr 1e-3, betas (0.9, 0.98), linear warm-up over 10 updates, batch 512, as in the official code. `weight_decay` with `optimizer=adam` is the coupled L2 penalty the official code uses; `optimizer=adamw` is decoupled weight decay.
+* **Splits** — 50% train (4,656 equations, the official size); the other half is split equally into validation (2,328) and test (2,328). Hyperparameters are chosen on validation only; final numbers are reported on test with seeds never used for tuning.
+* **Metric** — grok step = first evaluation with validation accuracy ≥ 95% (the official definition), evaluated every 10 steps. We also record test-accuracy milestones, the memorisation step (train ≥ 99%), training time excluding evaluation, the weight norm, and the lowest validation accuracy after grokking (instability).
+* **Runs that never grok** are kept: medians count them as slower than every run that grokked; mean ± std use only the runs that did; plots show them as hollow triangles at the budget.
+* **Stopping** — a run stops `patience_steps` (default 1,000) after validation accuracy first reaches 99%, or at `max_steps`.
+
+## Differences from the official code
+
+| | Official | Here | Why |
+|---|---|---|---|
+| Held-out data | 50% validation | 25% validation + 25% test | select on val, report on test |
+| Grokfast-MA | sums the whole 100-gradient window every step | running sum, recomputed exactly every 100 steps | same result, faster; our MA wall-clock is therefore lower |
+| Train accuracy | running average during the epoch | full train set at each evaluation | exact value |
+| Timing | includes evaluation | training steps only | per-step cost of the filter is not diluted |
+| Minibatch order | global RNG | own generator per seed | paired comparisons |
+
+Sanity check (`results/sanity_check_cpu/`, one seed, CPU, short budget; not
+part of the experiments): Grokfast-EMA with the official command groks at step
+930 (official README: 910).
+
+All tables and figures can be rebuilt from `results/` with `bash make_figures.sh`.
+
+## Repository layout
+
+```
+grokstudy/        data.py, model.py, filters.py, train.py, experiments.py
+configs/          one YAML per experiment
+run.py            single run          sweep.py   parallel, resumable sweeps
+analysis/         summarize.py, select_best.py, plot.py
+tests/            unit tests (data, filters, model, configs, short runs)
+notebooks/        run_on_colab.ipynb
+results/          one JSON per run (config, metrics, full history, environment)
+figures/, tables/ generated by the analysis scripts
+```
+
+## Compute
+
+*Fill in*: GPU type, number of runs, total GPU hours (each result JSON stores
+`runtime_s` and the device name, so this can be summed from `results/`).
+
+## Acknowledgements and references
+
+* The model architecture and the Grokfast update rules follow the official
+  code, <https://github.com/ironjr/grokfast> (MIT License, © 2024 Jaerin Lee);
+  the filters were re-implemented and are unit-tested against the update rules.
+* Code in this repository was written with the help of an AI assistant
+  (Claude, Anthropic). The team reviewed it and is responsible for it.
+* Lee et al., *Grokfast: Accelerated Grokking by Amplifying Slow Gradients*, 2024. <https://arxiv.org/abs/2405.20233>
+* Power et al., *Grokking: Generalization Beyond Overfitting on Small Algorithmic Datasets*, 2022. <https://arxiv.org/abs/2201.02177>
+* Liu et al., *Omnigrok: Grokking Beyond Algorithmic Data*, ICLR 2023. <https://arxiv.org/abs/2210.01117>
+* *A simple method for accelerating grokking*, LessWrong, 2025. <https://www.lesswrong.com/posts/38RcAQezS2AEcaEGv/a-simple-method-for-accelerating-grokking>
+* *How to Tame Grokking: Representation Geometry as a Control Signal*, 2026. <https://arxiv.org/abs/2607.11666>

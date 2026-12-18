@@ -1,0 +1,20 @@
+name: exp5b_grokfast_hparams
+description: >
+  Controlled experiment: Grokfast-EMA's own hyperparameters (alpha x lambda)
+  at the official weight decay. Large lambda is where training may become
+  unstable or diverge (failure cases).
+base:
+  task: mul
+  train_frac: 0.5
+  optimizer: adam
+  lr: 1.0e-3
+  weight_decay: 0.005
+  filter: ema
+  max_steps: 30000
+  patience_steps: 500
+variants:
+  - {label: grokfast_ema}
+grid:
+  alpha: [0.9, 0.98, 0.99]
+  lamb: [1.0, 2.0, 5.0, 10.0, 20.0, 50.0]
+seeds: [0, 1, 2]

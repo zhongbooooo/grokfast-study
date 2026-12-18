@@ -1,0 +1,19 @@
+name: exp2_factorial
+description: >
+  Core experiment (2x2). Grokfast-EMA on/off x weight decay on/off, everything
+  else as in the official setup. Splits the official 44x speed-up into the part
+  from the gradient filter and the part from weight decay. Seeds are paired:
+  the same seed gives the same data split, initialisation and batch order in
+  every cell.
+base:
+  task: mul
+  train_frac: 0.5
+  optimizer: adam
+  lr: 1.0e-3
+  max_steps: 100000
+variants:
+  - {label: baseline, filter: none}
+  - {label: grokfast_ema, filter: ema, alpha: 0.98, lamb: 2.0}
+grid:
+  weight_decay: [0.0, 0.005]
+seeds: [0, 1, 2, 3, 4]
