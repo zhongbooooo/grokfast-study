@@ -69,8 +69,10 @@ def pick_device(name: str) -> torch.device:
     return torch.device("cpu")
 
 
-def build_optimizer(cfg, params):
+def build_optimizer(cfg, params, device):
     kw = dict(lr=cfg["lr"], betas=(cfg["beta1"], cfg["beta2"]), weight_decay=cfg["weight_decay"])
+    if device.type == "cuda":
+        kw["fused"] = True  # one kernel for the whole update: same maths, much less launch overhead
     if cfg["optimizer"] == "adam":
         return torch.optim.Adam(params, **kw)
     if cfg["optimizer"] == "adamw":
@@ -79,21 +81,22 @@ def build_optimizer(cfg, params):
 
 
 @torch.no_grad()
-def evaluate(model, splits, chunk=8192):
+def evaluate(model, splits):
     """Accuracy and mean loss on train / val / test, plus the weight norm.
-    Returns a dict of Python floats (one host sync)."""
+    One forward pass over all 9,312 equations and one host sync."""
     was_training = model.training
     model.eval()
+    if not hasattr(splits, "_all"):
+        splits._all = (torch.cat([splits.train_x, splits.val_x, splits.test_x]),
+                       torch.cat([splits.train_y, splits.val_y, splits.test_y]))
+    x, y = splits._all
+    logits = model(x).float()
+    correct = (logits.argmax(-1) == y).float()
+    loss = F.cross_entropy(logits, y, reduction="none")
     vals = []
-    for x, y in ((splits.train_x, splits.train_y), (splits.val_x, splits.val_y),
-                 (splits.test_x, splits.test_y)):
-        correct = torch.zeros((), device=x.device)
-        loss = torch.zeros((), device=x.device)
-        for i in range(0, len(y), chunk):
-            logits = model(x[i:i + chunk])
-            correct += (logits.argmax(-1) == y[i:i + chunk]).sum()
-            loss += F.cross_entropy(logits.float(), y[i:i + chunk], reduction="sum")
-        vals += [correct / len(y), loss / len(y)]
+    for part in torch.split(torch.stack([correct, loss]), [len(splits.train_y), len(splits.val_y),
+                                                          len(splits.test_y)], dim=1):
+        vals += [part[0].mean(), part[1].mean()]
     vals.append(weight_norm(model))
     out = torch.stack(vals).tolist()
     model.train(was_training)
@@ -106,15 +109,23 @@ def _keep_in_history(step: int) -> bool:
     return step <= 2000 or step % 100 == 0
 
 
-def run(overrides: dict | None = None, verbose: bool = False) -> dict:
+def run(overrides: dict | None = None, verbose: bool = False, log_prefix: str = "",
+        log_every: int = 0) -> dict:
+    """Train once. ``verbose`` prints progress every 1000 steps; otherwise
+    ``log_every`` (if > 0) prints a one-line progress report every that many
+    steps, prefixed with ``log_prefix`` (used by sweep.py)."""
     cfg = resolve_config(overrides or {})
     device = pick_device(cfg["device"])
+    if verbose:
+        log_every = 1000
+    if log_every:
+        log_every = max(cfg["eval_every"], log_every // cfg["eval_every"] * cfg["eval_every"])
 
     torch.manual_seed(cfg["seed"])  # model initialisation
     splits = make_splits(cfg["task"], cfg["p"], cfg["train_frac"], cfg["seed"]).to(device)
     model = Decoder(dim=cfg["dim"], num_layers=cfg["num_layers"], num_heads=cfg["num_heads"],
                     num_tokens=cfg["p"] + 2, seq_len=5).to(device)
-    opt = build_optimizer(cfg, model.parameters())
+    opt = build_optimizer(cfg, model.parameters(), device)
     w = cfg["warmup_steps"]
     sched = torch.optim.lr_scheduler.LambdaLR(
         opt, (lambda u: 1.0 if u > w else u / w) if w > 0 else (lambda u: 1.0))
@@ -190,10 +201,10 @@ def run(overrides: dict | None = None, verbose: bool = False) -> dict:
                     history["time_s"].append(round(elapsed, 3))
                     for k in names:
                         history[k].append(round(ev[k], 6))
-                if verbose and (step % (cfg["eval_every"] * 100) == 0 or last):
-                    print(f"step {step:>7}  train {ev['train_acc']:.3f}  val {ev['val_acc']:.3f}  "
-                          f"test {ev['test_acc']:.3f}  |w| {ev['weight_norm']:.1f}  {elapsed:.0f}s",
-                          flush=True)
+                if log_every and step % log_every == 0:
+                    print(f"{log_prefix}step {step:>7}  train {ev['train_acc']:.3f}  val {ev['val_acc']:.3f}  "
+                          f"test {ev['test_acc']:.3f}  |w| {ev['weight_norm']:.1f}  "
+                          f"{1000 * elapsed / step:.1f} ms/step", flush=True)
                 if stop_at is not None and step >= stop_at:
                     done = True
                     break

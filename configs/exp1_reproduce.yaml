@@ -10,7 +10,6 @@ base:
   optimizer: adam
   lr: 1.0e-3
   max_steps: 100000
-  patience_steps: 2000   # keep a tail after grokking for the curves
 variants:
   - {label: baseline_official, filter: none, weight_decay: 0.0}
   - {label: grokfast_ma_official, filter: ma, window_size: 100, lamb: 5.0, weight_decay: 0.01}

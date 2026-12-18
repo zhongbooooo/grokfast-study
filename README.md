@@ -43,7 +43,10 @@ Any key of `DEFAULTS` in `grokstudy/train.py` can be set as `key=value`.
 
 Each config in `configs/` is a set of runs. `sweep.py` runs them in parallel
 and resumes where it stopped (finished runs are skipped). One JSON per run is
-written to `results/<experiment>/`.
+written to `results/<experiment>/`. Runs with weight decay (fast) start first,
+each running job prints a progress line every 5,000 steps, and a run whose
+exact configuration and seed already exist in another experiment is copied
+instead of re-trained (e.g. exp2 reuses the matching exp1 runs).
 
 | Config | Runs | Question it answers | Assignment task |
 |---|---|---|---|
@@ -57,15 +60,15 @@ written to `results/<experiment>/`.
 
 ```bash
 python sweep.py configs/exp2_factorial.yaml --dry-run       # list runs
-python sweep.py configs/exp2_factorial.yaml --workers 4     # run (4 processes share one GPU)
+python sweep.py configs/exp2_factorial.yaml --workers 3     # run (3 processes share one GPU)
 ```
 
 Fair-comparison pipeline (experiment 3):
 
 ```bash
-python sweep.py configs/exp3_tuning.yaml --workers 4
+python sweep.py configs/exp3_tuning.yaml --workers 3
 python -m analysis.select_best results/exp3_tuning --out configs/generated/exp3_final.yaml
-python sweep.py configs/generated/exp3_final.yaml --workers 4
+python sweep.py configs/generated/exp3_final.yaml --workers 3
 python -m analysis.summarize results/exp3_final --metric step_test95
 ```
 
@@ -92,7 +95,7 @@ initialisation and minibatch order in every method.
 ## Protocol
 
 * **Task and model** — exactly the official setup: x·y mod 97 with 0 ≤ x < 97, 0 < y < 97 (9,312 equations); 2-layer decoder-only transformer, width 128, 4 heads, 422,784 parameters; loss on the answer token only.
-* **Optimiser** — Adam, lr 1e-3, betas (0.9, 0.98), linear warm-up over 10 updates, batch 512, as in the official code. `weight_decay` with `optimizer=adam` is the coupled L2 penalty the official code uses; `optimizer=adamw` is decoupled weight decay.
+* **Optimiser** — Adam, lr 1e-3, betas (0.9, 0.98), linear warm-up over 10 updates, batch 512, as in the official code (on GPU we use PyTorch's fused Adam kernel: same update, less overhead). `weight_decay` with `optimizer=adam` is the coupled L2 penalty the official code uses; `optimizer=adamw` is decoupled weight decay.
 * **Splits** — 50% train (4,656 equations, the official size); the other half is split equally into validation (2,328) and test (2,328). Hyperparameters are chosen on validation only; final numbers are reported on test with seeds never used for tuning.
 * **Metric** — grok step = first evaluation with validation accuracy ≥ 95% (the official definition), evaluated every 10 steps. We also record test-accuracy milestones, the memorisation step (train ≥ 99%), training time excluding evaluation, the weight norm, and the lowest validation accuracy after grokking (instability).
 * **Runs that never grok** are kept: medians count them as slower than every run that grokked; mean ± std use only the runs that did; plots show them as hollow triangles at the budget.

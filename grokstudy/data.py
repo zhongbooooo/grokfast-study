@@ -13,7 +13,7 @@ validation, we split the held-out part again into validation and test, so that
 hyperparameters can be chosen on validation and results reported on test.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 
 import torch
 
@@ -72,7 +72,7 @@ class Splits:
     test_y: torch.Tensor
 
     def to(self, device):
-        return Splits(*(t.to(device) for t in self.__dict__.values()))
+        return Splits(*(getattr(self, f.name).to(device) for f in fields(self)))
 
     def sizes(self):
         return {"train": len(self.train_y), "val": len(self.val_y), "test": len(self.test_y)}

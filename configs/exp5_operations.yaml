@@ -8,7 +8,7 @@ base:
   optimizer: adam
   lr: 1.0e-3
   weight_decay: 0.005
-  max_steps: 50000
+  max_steps: 100000     # same budget as exp2, so its mul runs are reused
 variants:
   - {label: baseline, filter: none}
   - {label: grokfast_ema, filter: ema, alpha: 0.98, lamb: 2.0}

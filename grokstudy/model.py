@@ -71,4 +71,5 @@ def count_params(model: nn.Module) -> int:
 @torch.no_grad()
 def weight_norm(model: nn.Module) -> torch.Tensor:
     """Global L2 norm of all parameters (as a 0-dim tensor, no host sync)."""
-    return torch.sqrt(sum(p.detach().pow(2).sum() for p in model.parameters()))
+    norms = torch._foreach_norm([p.detach() for p in model.parameters()])
+    return torch.linalg.vector_norm(torch.stack(norms))

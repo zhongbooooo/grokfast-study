@@ -37,7 +37,8 @@ def main():
     result.update(label=args.label, group=args.label, seed=seed, run_id=f"{args.label}__seed={seed}")
     m = result["metrics"]
     print(f"grokked={m['grokked']}  step_val95={m['step_val95']}  step_test95={m['step_test95']}  "
-          f"step_train99={m['step_train99']}  train_time={m['train_time_s']}s")
+          f"step_train99={m['step_train99']}  train_time={m['train_time_s']}s  "
+          f"({m['time_per_step_ms']} ms/step on {result['meta']['device']})")
     if args.out:
         save_json(result, args.out)
         print(f"saved {args.out}")
