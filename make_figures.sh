@@ -20,8 +20,8 @@ if has exp2_factorial; then
     --pair grokfast_ema__weight_decay=0 grokfast_ema__weight_decay=0.005 \
     --pair baseline__weight_decay=0 grokfast_ema__weight_decay=0.005
   python -m analysis.plot strip "$R/exp2_factorial" --x weight_decay --out figures/fig2_factorial.png
-  python -m analysis.plot curves "$R/exp2_factorial" --out figures/fig2_curves.png
-  python -m analysis.plot curves "$R/exp2_factorial" --metric weight_norm --out figures/fig2_weight_norm.png
+  python -m analysis.plot curves "$R/exp2_factorial" --groups baseline__weight_decay=0.005 grokfast_ema__weight_decay=0.005 --out figures/fig2_curves.png
+  python -m analysis.plot curves "$R/exp2_factorial" --metric weight_norm --style weight_decay --out figures/fig2_weight_norm.png
 fi
 
 if has exp2b_factorial_ma; then
@@ -59,17 +59,23 @@ if has exp4_fraction; then
   pairs=(); for f in 0.3 0.4 0.5 0.6 0.7; do
     pairs+=(--pair "grokfast_ema_tuned__train_frac=$f" "baseline_tuned__train_frac=$f"); done
   python -m analysis.summarize "$R/exp4_fraction" --md tables/exp4.md "${pairs[@]}"
-  python -m analysis.plot line "$R/exp4_fraction" --x train_frac --out figures/fig4_fraction.png
+  python -m analysis.plot line "$R/exp4_fraction" --x train_frac --xlabel "fraction of equations used for training" --out figures/fig4_fraction.png
 fi
 
 if has exp5_operations; then
   pairs=(); for t in add sub mul div poly; do
     pairs+=(--pair "grokfast_ema_tuned__task=$t" "baseline_tuned__task=$t"); done
   python -m analysis.summarize "$R/exp5_operations" --md tables/exp5.md "${pairs[@]}"
-  python -m analysis.plot strip "$R/exp5_operations" --x task --out figures/fig5_operations.png
+  python -m analysis.plot strip "$R/exp5_operations" --x task --xorder add sub mul div poly --out figures/fig5_operations.png
 fi
 
 if has exp5b_grokfast_hparams; then
   python -m analysis.summarize "$R/exp5b_grokfast_hparams" --md tables/exp5b.md
   python -m analysis.plot heatmap "$R/exp5b_grokfast_hparams" --x lamb --y alpha --out figures/fig5b_hparams.png
+fi
+
+if compgen -G "$R/heldout/exp3c_stability/*.json" > /dev/null; then
+  python -m analysis.summarize "$R/heldout/exp3c_stability" --md tables/exp3c_heldout.md
+  python -m analysis.plot curves "$R/exp3c_stability" "$R/heldout/exp3c_stability" --groups baseline_1st grokfast_1st \
+    --out figures/fig3c_stability_all_seeds.png
 fi

@@ -1,0 +1,56 @@
+name: exp3_final
+description: Best configuration per method from ['results/exp3_tuning'] (selected
+  on validation), re-run on fresh seeds; report step_test95.
+variants:
+- label: baseline_tuned
+  task: mul
+  p: 97
+  train_frac: 0.5
+  dim: 128
+  num_layers: 2
+  num_heads: 4
+  optimizer: adamw
+  lr: 0.003
+  beta1: 0.9
+  beta2: 0.98
+  weight_decay: 1.0
+  warmup_steps: 10
+  batch_size: 512
+  filter: none
+  alpha: 0.98
+  lamb: 2.0
+  window_size: 100
+  max_steps: 100000
+  eval_every: 10
+  grok_threshold: 0.95
+  stop_acc: 0.95
+  patience_steps: 1000
+- label: grokfast_ema_tuned
+  task: mul
+  p: 97
+  train_frac: 0.5
+  dim: 128
+  num_layers: 2
+  num_heads: 4
+  optimizer: adam
+  lr: 0.001
+  beta1: 0.9
+  beta2: 0.98
+  weight_decay: 0.005
+  warmup_steps: 10
+  batch_size: 512
+  filter: ema
+  alpha: 0.98
+  lamb: 2.0
+  window_size: 100
+  max_steps: 100000
+  eval_every: 10
+  grok_threshold: 0.95
+  stop_acc: 0.95
+  patience_steps: 1000
+seeds:
+- 100
+- 101
+- 102
+- 103
+- 104

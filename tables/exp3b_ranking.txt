@@ -1,0 +1,16 @@
+
+baseline: 12 configurations
+  1. baseline__optimizer=adamw__weight_decay=1__lr=0.003  grokked 3/3  median val95 490
+  2. baseline__optimizer=adamw__weight_decay=3__lr=0.001  grokked 3/3  median val95 750
+  3. baseline__optimizer=adam__weight_decay=0.002__lr=0.003  grokked 3/3  median val95 890
+  4. baseline__optimizer=adamw__weight_decay=1__lr=0.001  grokked 3/3  median val95 1,030
+  5. baseline__optimizer=adamw__weight_decay=0.3__lr=0.003  grokked 3/3  median val95 1,270
+
+grokfast_ema: 18 configurations
+  1. grokfast_ema__optimizer=adam__weight_decay=0.005__lamb=2  grokked 3/3  median val95 1,210
+  2. grokfast_ema__optimizer=adamw__weight_decay=3__lamb=2  grokked 3/3  median val95 1,220
+  3. grokfast_ema__optimizer=adam__weight_decay=0.002__lamb=5  grokked 3/3  median val95 1,660
+  4. grokfast_ema__optimizer=adam__weight_decay=0.002__lamb=2  grokked 3/3  median val95 1,790
+  5. grokfast_ema__optimizer=adam__weight_decay=0.005__lamb=5  grokked 3/3  median val95 1,810
+
+wrote configs/generated/exp3_final_with_extra.yaml

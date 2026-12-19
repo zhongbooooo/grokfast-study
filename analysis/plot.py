@@ -104,7 +104,14 @@ def plot_curves(runs, args):
     if args.groups:
         groups = {g: groups[g] for g in args.groups}
     order = sorted(groups, key=lambda g: (label_order({r["label"] for r in runs}).index(groups[g][0]["label"]), g))
-    cmap = {g: SERIES[i % len(SERIES)] for i, g in enumerate(order)}
+    if args.style:  # colour = method, line style = the --style setting
+        lab_c = colours({groups[g][0]["label"] for g in order})
+        svals = sorted({value(groups[g][0], args.style) for g in order}, reverse=True)
+        cmap = {g: lab_c[groups[g][0]["label"]] for g in order}
+        lsty = {g: STYLES[svals.index(value(groups[g][0], args.style)) % len(STYLES)] for g in order}
+    else:
+        cmap = {g: SERIES[i % len(SERIES)] for i, g in enumerate(order)}
+        lsty = {g: "-" for g in order}
     fig, ax = plt.subplots(figsize=(6.4, 3.4))
     handles = []
     for g in order:
@@ -117,13 +124,13 @@ def plot_curves(runs, args):
             ax.plot(x, med, color=c, lw=1.2, ls="--")
         else:
             x, med, lo, hi = _median_curve(rs, args.metric)
-            ax.fill_between(x, lo, hi, color=c, alpha=0.15, linewidth=0)
-            ax.plot(x, med, color=c, lw=1.8)
+            ax.fill_between(x, lo, hi, color=c, alpha=0.12, linewidth=0)
+            ax.plot(x, med, color=c, lw=1.8, ls=lsty[g])
             gs = [r["metrics"]["step_val95"] for r in rs if r["metrics"]["step_val95"]]
             if gs:  # mark the median grok step on the curve
                 gx = float(np.median(gs))
                 ax.plot([gx], [np.interp(gx, x, med)], "o", color=c, mec=SURFACE, mew=1.5, ms=7, zorder=5)
-        handles.append(Line2D([], [], color=c, lw=2, label=f"{pretty(g)} (n={len(rs)})"))
+        handles.append(Line2D([], [], color=c, lw=2, ls=lsty[g], label=f"{pretty(g)} (n={len(rs)})"))
     ax.set_xscale("log")
     ax.set_xlabel("optimisation step")
     if args.metric == "acc":
@@ -148,6 +155,8 @@ def plot_strip(runs, args):
     cmap = colours(labels)
     xkey = args.x
     xs = sorted({value(r, xkey) for r in runs}, key=lambda v: (isinstance(v, str), v)) if xkey else [None]
+    if xkey and args.xorder:
+        xs = [v for v in args.xorder if v in xs] + [v for v in xs if v not in args.xorder]
     budget = budget_of(runs)
     fig, ax = plt.subplots(figsize=(max(3.6, 1.1 * len(xs) * max(1, len(labels)) * 0.75 + 1.5), 3.4))
     width = 0.8 / len(labels)
@@ -224,7 +233,7 @@ def plot_line(runs, args):
                            edgecolor=cmap[lab], linewidth=1.3, zorder=5)
     ax.set_yscale("log")
     ax.axhline(budget, color=INK2, lw=0.8, ls=":")
-    ax.set_xlabel(args.x.replace("_", " "))
+    ax.set_xlabel(args.xlabel or args.x.replace("_", " "))
     ax.set_ylabel(METRIC_NAMES.get(metric, metric))
     handles = [Line2D([], [], color=cmap[lab], lw=2, label=pretty(lab)) for lab in labels]
     if args.style:
@@ -331,7 +340,9 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--x", help="config key on the x axis (strip, line, heatmap); 'a,b' joins two keys")
     ap.add_argument("--y", help="config key on the y axis (heatmap)")
-    ap.add_argument("--style", help="config key shown as line style (line)")
+    ap.add_argument("--style", help="config key shown as line style (line, curves)")
+    ap.add_argument("--xorder", nargs="*", help="strip: order of the x categories")
+    ap.add_argument("--xlabel", help="line: x-axis label")
     ap.add_argument("--metric", default="acc", help="curves: acc | weight_norm | val_loss | ...")
     ap.add_argument("--metric-steps", default="step_val95", help="milestone for strip/line/heatmap/ranked")
     ap.add_argument("--groups", nargs="*", help="curves: only these groups")
