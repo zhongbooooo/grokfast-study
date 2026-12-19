@@ -44,17 +44,18 @@ Any key of `DEFAULTS` in `grokstudy/train.py` can be set as `key=value`.
 Each config in `configs/` is a set of runs. `sweep.py` runs them in parallel
 and resumes where it stopped (finished runs are skipped). One JSON per run is
 written to `results/<experiment>/`. Runs with weight decay (fast) start first,
-each running job prints a progress line every 5,000 steps, and a run whose
-exact configuration and seed already exist in another experiment is copied
-instead of re-trained (e.g. exp2 reuses the matching exp1 runs).
+each running job prints a progress line every 5,000 steps, and a run that is
+an exact prefix of an existing result (same training settings and seed, it
+would only stop earlier) is cut from that result instead of re-trained (e.g.
+exp2 reuses exp1, exp4 and exp5 reuse exp2).
 
 | Config | Runs | Question it answers | Assignment task |
 |---|---|---|---|
 | `exp1_reproduce.yaml` | 9 | Do we reproduce the official 39,890 vs 790 / 910 steps? | Task 1 |
 | `exp2_factorial.yaml` | 20 | Filter on/off × weight decay on/off (EMA) | Task 2, controlled exp. |
-| `exp2b_factorial_ma.yaml` | 20 | The same 2×2 for Grokfast-MA | Task 2 |
+| `exp2b_factorial_ma.yaml` | 12 | The same 2×2 for Grokfast-MA | Task 2 |
 | `exp3_tuning.yaml` → `select_best` → final | 72 + 10 | Equal-budget tuning; select on val, report on test with new seeds | Task 3, fair comparison |
-| `exp4_fraction.yaml` | 60 | Training fraction 30–70% | Controlled exp. |
+| `exp4_fraction.yaml` | 30 | Training fraction 30–70% (both with weight decay) | Controlled exp. |
 | `exp5_operations.yaml` | 30 | + − × ÷ and x²+xy+y² | Failure cases |
 | `exp5b_grokfast_hparams.yaml` | 54 | Grokfast's α × λ, including unstable λ | Controlled exp., failure cases |
 
@@ -99,7 +100,8 @@ initialisation and minibatch order in every method.
 * **Splits** — 50% train (4,656 equations, the official size); the other half is split equally into validation (2,328) and test (2,328). Hyperparameters are chosen on validation only; final numbers are reported on test with seeds never used for tuning.
 * **Metric** — grok step = first evaluation with validation accuracy ≥ 95% (the official definition), evaluated every 10 steps. We also record test-accuracy milestones, the memorisation step (train ≥ 99%), training time excluding evaluation, the weight norm, and the lowest validation accuracy after grokking (instability).
 * **Runs that never grok** are kept: medians count them as slower than every run that grokked; mean ± std use only the runs that did; plots show them as hollow triangles at the budget.
-* **Stopping** — a run stops `patience_steps` (default 1,000) after validation accuracy first reaches 99%, or at `max_steps`.
+* **Stopping** — a run stops `patience_steps` (default 1,000) after validation accuracy first reaches 95% (the grok step), or at `max_steps`. Some runs plateau near 97% and would otherwise run to the budget without changing any reported number.
+* **Wall-clock** — parallel workers share the CPU that launches GPU kernels, so a run's ms/step depends on how many other runs were active. Compare per-step cost with the single-run speed check in the notebook (T4: 6.6 ms/step baseline, 6.2 ms/step Grokfast-EMA), and report time to grok as grok steps × that cost.
 
 ## Differences from the official code
 

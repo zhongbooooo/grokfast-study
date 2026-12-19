@@ -13,4 +13,4 @@ variants:
   - {label: grokfast_ma, filter: ma, window_size: 100, lamb: 5.0}
 grid:
   weight_decay: [0.0, 0.01]
-seeds: [0, 1, 2, 3, 4]
+seeds: [0, 1, 2]

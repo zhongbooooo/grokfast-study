@@ -38,8 +38,10 @@ DEFAULTS = dict(
     max_steps=100_000,
     eval_every=10,         # 10 steps = one epoch at 50% data, like the official code
     grok_threshold=0.95,   # "grok step" = first eval with val acc >= this (as in Grokfast)
-    stop_acc=0.99,         # stop `patience_steps` after val acc first reaches this
+    stop_acc=0.95,         # stop `patience_steps` after val acc first reaches this
     patience_steps=1000,   # set to -1 to never stop early
+    # (0.95 = the grok threshold: some runs plateau near 97% and would
+    #  otherwise run to max_steps without changing any reported number)
     seed=0,
     device="auto",
 )
@@ -188,8 +190,8 @@ def run(overrides: dict | None = None, verbose: bool = False, log_prefix: str = 
                     milestones["step_test95"] = step
                 if milestones["step_val99"] is None and ev["val_acc"] >= 0.99:
                     milestones["step_val99"] = step
-                    if cfg["patience_steps"] >= 0:
-                        stop_at = step + cfg["patience_steps"]
+                if stop_at is None and cfg["patience_steps"] >= 0 and ev["val_acc"] >= cfg["stop_acc"]:
+                    stop_at = step + cfg["patience_steps"]
                 if milestones["step_test99"] is None and ev["test_acc"] >= 0.99:
                     milestones["step_test99"] = step
                 max_val = max(max_val, ev["val_acc"])

@@ -10,9 +10,9 @@ command resumes where it stopped.
 
 * Runs expected to be fast (with weight decay) start first, slow ones last.
 * Every running job prints a progress line every --log-every steps.
-* A run whose exact configuration (including the seed) already exists in
-  another experiment's results is copied instead of re-trained (--no-reuse
-  turns this off). E.g. exp2 reuses exp1's runs with identical settings.
+* A run that is an exact prefix of an existing result (same training
+  settings and seed; it would only stop earlier) is cut from that result
+  instead of re-trained (--no-reuse turns this off). E.g. exp2 reuses exp1.
 """
 
 import argparse
@@ -25,25 +25,30 @@ import traceback
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
-from grokstudy.experiments import expand, load_config, save_json
+from grokstudy.experiments import expand, load_config, loose_key, reuse_prefix, save_json
 from grokstudy.train import resolve_config
 from run import parse_overrides
 
 
-def _key(cfg: dict) -> str:
-    return json.dumps({k: v for k, v in cfg.items() if k != "device"}, sort_keys=True)
-
-
 def _index(results_root: Path) -> dict:
-    """Map configuration -> result file, over every experiment in results_root."""
+    """Map training settings (stopping rules aside) -> result files, over every experiment."""
     idx = {}
     for p in sorted(results_root.glob("*/*.json")):
         try:
             with open(p) as f:
-                idx.setdefault(_key(json.load(f)["config"]), p)
+                idx.setdefault(loose_key(json.load(f)["config"]), []).append(p)
         except (OSError, ValueError, KeyError):
             continue
     return idx
+
+
+def _find_reusable(idx, new_cfg):
+    for p in idx.get(loose_key(new_cfg), []):
+        with open(p) as f:
+            res = reuse_prefix(json.load(f), new_cfg)
+        if res is not None:
+            return p, res
+    return None, None
 
 
 def _expected_slow(run_spec) -> bool:
@@ -91,13 +96,11 @@ def main():
         idx = _index(root)
         still = []
         for r in todo:
-            src = idx.get(_key(resolve_config(r["params"])))
-            if src is None or src.parent == out_dir:
+            src, result = _find_reusable(idx, resolve_config(r["params"]))
+            if result is None:
                 still.append(r)
                 continue
             if not args.dry_run:
-                with open(src) as f:
-                    result = json.load(f)
                 result.update({k: r[k] for k in ("run_id", "group", "label", "seed")})
                 result["reused_from"] = str(src)
                 save_json(result, out_dir / f"{r['run_id']}.json")
@@ -106,7 +109,7 @@ def main():
 
     todo.sort(key=_expected_slow)  # stable: fast runs first, then slow ones
     print(f"{cfg['name']}: {len(runs)} runs, {len(runs) - len(todo) - reused} already done, "
-          f"{reused} copied from identical runs, {len(todo)} to run", flush=True)
+          f"{reused} reused from earlier runs, {len(todo)} to run", flush=True)
     if args.dry_run:
         for r in todo:
             print("  ", r["run_id"])

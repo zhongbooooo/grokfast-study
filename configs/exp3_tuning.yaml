@@ -10,8 +10,8 @@ description: >
 base:
   task: mul
   train_frac: 0.5
-  max_steps: 30000       # anything slower than this is not competitive here
-  patience_steps: 0      # stop as soon as val acc reaches 99%
+  max_steps: 20000       # anything slower than this is not competitive here
+  patience_steps: 0      # stop as soon as val acc reaches 95% (the grok step)
 variants:
   - label: baseline
     filter: none

@@ -151,3 +151,38 @@ def test_same_seed_same_run():
     a = run({"max_steps": 20, "eval_every": 10, "device": "cpu", "seed": 4})
     b = run({"max_steps": 20, "eval_every": 10, "device": "cpu", "seed": 4})
     assert a["history"]["val_loss"] == b["history"]["val_loss"]
+
+
+# ---------------- reuse of earlier runs ----------------
+
+def test_reused_prefix_equals_a_fresh_short_run():
+    from grokstudy.experiments import reuse_prefix
+    base = {"max_steps": 60, "eval_every": 10, "device": "cpu", "seed": 2, "filter": "ema"}
+    long = run(base)
+    short = run({**base, "max_steps": 30})
+    cut = reuse_prefix(long, resolve_config({**base, "max_steps": 30}))
+    assert cut is not None and cut["metrics"]["steps_run"] == 30
+    assert cut["history"]["step"] == short["history"]["step"]
+    assert cut["history"]["val_loss"] == short["history"]["val_loss"]
+    assert cut["config"]["max_steps"] == 30
+
+
+def test_no_reuse_when_the_new_run_would_go_further():
+    from grokstudy.experiments import reuse_prefix
+    base = {"max_steps": 30, "eval_every": 10, "device": "cpu"}
+    res = run(base)
+    assert reuse_prefix(res, resolve_config({**base, "max_steps": 60})) is None
+    assert reuse_prefix(res, resolve_config({**base, "lr": 3e-3})) is None  # training setting differs
+
+
+def test_reuse_cuts_at_the_new_stopping_point():
+    import copy
+    from grokstudy.experiments import reuse_prefix
+    base = {"max_steps": 60, "eval_every": 10, "device": "cpu"}
+    res = run(base)
+    fake = copy.deepcopy(res)  # pretend it grokked at step 20 and kept going to 60
+    fake["metrics"].update(step_val95=20, step_val99=50, grokked=True)
+    cfg = resolve_config({**base, "max_steps": 100, "stop_acc": 0.95, "patience_steps": 10})
+    cut = reuse_prefix(fake, cfg)
+    assert cut["metrics"]["steps_run"] == 30 and cut["metrics"]["step_val95"] == 20
+    assert cut["metrics"]["step_val99"] is None and max(cut["history"]["step"]) == 30
