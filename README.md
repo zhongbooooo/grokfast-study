@@ -69,13 +69,13 @@ exp2 reuses exp1, exp4 and exp5 reuse exp2).
 |---|---|---|---|
 | `exp1_reproduce.yaml` | 9 | Do we reproduce the official 39,890 vs 790 / 910 steps? | Task 1 |
 | `exp2_factorial.yaml` | 20 | Filter on/off × weight decay on/off (EMA) | Task 2, controlled exp. |
-| `exp2b_factorial_ma.yaml` | 12 | The same 2×2 for Grokfast-MA | Task 2 |
+| `exp2b_factorial_ma.yaml` | 12 | The same 2×2 for Grokfast-MA (*optional, not run: no results*) | – |
 | `exp3_tuning.yaml` → `select_best` → final | 72 + 10 | Equal-budget tuning; select on val, report on test with new seeds | Task 3, fair comparison |
 | `exp3b_grokfast_extra.yaml` | 18 | Grokfast also gets lr 3e-3 (extra budget for Grokfast only) | Task 3, robustness |
 | `exp3c_stability.yaml` | 18 | Top-3 configs per method for 10k steps: does fast grokking stay? | Task 3, failure cases |
 | `exp4_fraction.yaml` | 30 | Training fraction 30–70% with each method's tuned config | Controlled exp. |
 | `exp5_operations.yaml` | 30 | + − × ÷ and x²+xy+y² with each method's tuned config | Generalisation, failure cases |
-| `exp5b_grokfast_hparams.yaml` | 54 | Grokfast's α × λ, including unstable λ | Controlled exp., failure cases |
+| `exp5b_grokfast_hparams.yaml` | 54 | Grokfast's α × λ, including unstable λ (*optional, not run: no results*) | – |
 
 ```bash
 python sweep.py configs/exp2_factorial.yaml --dry-run       # list runs
