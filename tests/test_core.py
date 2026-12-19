@@ -186,3 +186,11 @@ def test_reuse_cuts_at_the_new_stopping_point():
     cut = reuse_prefix(fake, cfg)
     assert cut["metrics"]["steps_run"] == 30 and cut["metrics"]["step_val95"] == 20
     assert cut["metrics"]["step_val99"] is None and max(cut["history"]["step"]) == 30
+
+
+def test_stable_step():
+    from analysis.common import stable_step
+    run_ = {"history": {"step": [10, 20, 30, 40, 50], "val_acc": [0.5, 0.96, 0.4, 0.96, 0.93]}}
+    assert stable_step(run_) == 40        # the dip at step 30 rules out step 20
+    run_["history"]["val_acc"][-1] = 0.85
+    assert stable_step(run_) is None      # never stays above 90%

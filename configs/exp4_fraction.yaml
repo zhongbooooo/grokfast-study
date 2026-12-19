@@ -1,18 +1,14 @@
 name: exp4_fraction
 description: >
-  Controlled experiment: training-data fraction. With weight decay on for
-  both methods (the fair setting), does Grokfast's remaining advantage change
-  when there is less or more training data? (Runs without weight decay take
-  60k-100k steps each, too slow to sweep here; exp2 covers them at 50%.)
+  Controlled experiment: training-data fraction, 30% to 70%. Does the result
+  of the fair comparison (exp3) hold with less or more data? Each method uses
+  its best configuration from exp3 (selected at 50% data on x*y mod 97).
 base:
   task: mul
-  optimizer: adam
-  lr: 1.0e-3
-  max_steps: 50000
+  max_steps: 20000
 variants:
-  - {label: baseline, filter: none}
-  - {label: grokfast_ema, filter: ema, alpha: 0.98, lamb: 2.0}
+  - {label: baseline_tuned, filter: none, optimizer: adamw, weight_decay: 1.0, lr: 3.0e-3}
+  - {label: grokfast_ema_tuned, filter: ema, alpha: 0.98, lamb: 2.0, optimizer: adam, weight_decay: 0.005, lr: 1.0e-3}
 grid:
-  weight_decay: [0.005]
   train_frac: [0.3, 0.4, 0.5, 0.6, 0.7]
 seeds: [0, 1, 2]

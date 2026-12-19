@@ -1,0 +1,19 @@
+name: exp3c_stability
+description: >
+  Is fast grokking also stable? The three best configurations of each method
+  from exp3 (ranked on validation), trained for 10,000 steps without early
+  stopping on fresh seeds. Compare median_stable95 (reaches 95% and never
+  falls below 90% again) and median_final_val, not only the first-95% step.
+base:
+  task: mul
+  train_frac: 0.5
+  max_steps: 10000
+  patience_steps: -1
+variants:
+  - {label: baseline_1st, filter: none, optimizer: adamw, weight_decay: 1.0, lr: 3.0e-3}
+  - {label: baseline_2nd, filter: none, optimizer: adamw, weight_decay: 3.0, lr: 1.0e-3}
+  - {label: baseline_3rd, filter: none, optimizer: adam, weight_decay: 0.002, lr: 3.0e-3}
+  - {label: grokfast_1st, filter: ema, alpha: 0.98, lamb: 2.0, optimizer: adam, weight_decay: 0.005, lr: 1.0e-3}
+  - {label: grokfast_2nd, filter: ema, alpha: 0.98, lamb: 2.0, optimizer: adamw, weight_decay: 3.0, lr: 1.0e-3}
+  - {label: grokfast_3rd, filter: ema, alpha: 0.98, lamb: 5.0, optimizer: adam, weight_decay: 0.002, lr: 1.0e-3}
+seeds: [100, 101, 102]

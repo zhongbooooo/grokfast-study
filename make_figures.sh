@@ -4,6 +4,7 @@
 set -u
 R=${1:-results}
 has() { compgen -G "$R/$1/*.json" > /dev/null; }
+mkdir -p tables figures
 
 if has exp1_reproduce; then
   python -m analysis.summarize "$R/exp1_reproduce" --md tables/exp1.md \
@@ -37,17 +38,34 @@ fi
 
 if has exp3_final; then
   python -m analysis.summarize "$R/exp3_final" --metric step_test95 --md tables/exp3_final.md \
-    --pair baseline_tuned grokfast_ema_tuned
+    --pair grokfast_ema_tuned baseline_tuned
   python -m analysis.plot strip "$R/exp3_final" --metric-steps step_test95 --out figures/fig3_final.png
 fi
 
+if has exp3b_grokfast_extra; then
+  python -m analysis.plot ranked "$R/exp3_tuning" "$R/exp3b_grokfast_extra" --out figures/fig3b_tuning_with_extra.png
+  python -m analysis.select_best "$R/exp3_tuning" "$R/exp3b_grokfast_extra" \
+    --out configs/generated/exp3_final_with_extra.yaml > tables/exp3b_ranking.txt
+fi
+
+if has exp3c_stability; then
+  python -m analysis.summarize "$R/exp3c_stability" --md tables/exp3c.md \
+    --pair grokfast_1st baseline_1st --pair grokfast_1st baseline_2nd
+  python -m analysis.plot curves "$R/exp3c_stability" --groups baseline_1st grokfast_1st \
+    --out figures/fig3c_stability.png
+fi
+
 if has exp4_fraction; then
-  python -m analysis.summarize "$R/exp4_fraction" --md tables/exp4.md
-  python -m analysis.plot line "$R/exp4_fraction" --x train_frac --style weight_decay --out figures/fig4_fraction.png
+  pairs=(); for f in 0.3 0.4 0.5 0.6 0.7; do
+    pairs+=(--pair "grokfast_ema_tuned__train_frac=$f" "baseline_tuned__train_frac=$f"); done
+  python -m analysis.summarize "$R/exp4_fraction" --md tables/exp4.md "${pairs[@]}"
+  python -m analysis.plot line "$R/exp4_fraction" --x train_frac --out figures/fig4_fraction.png
 fi
 
 if has exp5_operations; then
-  python -m analysis.summarize "$R/exp5_operations" --md tables/exp5.md
+  pairs=(); for t in add sub mul div poly; do
+    pairs+=(--pair "grokfast_ema_tuned__task=$t" "baseline_tuned__task=$t"); done
+  python -m analysis.summarize "$R/exp5_operations" --md tables/exp5.md "${pairs[@]}"
   python -m analysis.plot strip "$R/exp5_operations" --x task --out figures/fig5_operations.png
 fi
 

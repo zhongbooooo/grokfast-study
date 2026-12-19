@@ -55,8 +55,10 @@ exp2 reuses exp1, exp4 and exp5 reuse exp2).
 | `exp2_factorial.yaml` | 20 | Filter on/off × weight decay on/off (EMA) | Task 2, controlled exp. |
 | `exp2b_factorial_ma.yaml` | 12 | The same 2×2 for Grokfast-MA | Task 2 |
 | `exp3_tuning.yaml` → `select_best` → final | 72 + 10 | Equal-budget tuning; select on val, report on test with new seeds | Task 3, fair comparison |
-| `exp4_fraction.yaml` | 30 | Training fraction 30–70% (both with weight decay) | Controlled exp. |
-| `exp5_operations.yaml` | 30 | + − × ÷ and x²+xy+y² | Failure cases |
+| `exp3b_grokfast_extra.yaml` | 18 | Grokfast also gets lr 3e-3 (extra budget for Grokfast only) | Task 3, robustness |
+| `exp3c_stability.yaml` | 18 | Top-3 configs per method for 10k steps: does fast grokking stay? | Task 3, failure cases |
+| `exp4_fraction.yaml` | 30 | Training fraction 30–70% with each method's tuned config | Controlled exp. |
+| `exp5_operations.yaml` | 30 | + − × ÷ and x²+xy+y² with each method's tuned config | Generalisation, failure cases |
 | `exp5b_grokfast_hparams.yaml` | 54 | Grokfast's α × λ, including unstable λ | Controlled exp., failure cases |
 
 ```bash
@@ -84,7 +86,7 @@ python -m analysis.plot curves  results/exp1_reproduce --out figures/fig1_curves
 python -m analysis.plot strip   results/exp2_factorial --x weight_decay --out figures/fig2_factorial.png
 python -m analysis.plot curves  results/exp2_factorial --metric weight_norm --out figures/fig_norm.png
 python -m analysis.plot ranked  results/exp3_tuning --out figures/fig3_tuning.png
-python -m analysis.plot line    results/exp4_fraction --x train_frac --style weight_decay --out figures/fig4_fraction.png
+python -m analysis.plot line    results/exp4_fraction --x train_frac --out figures/fig4_fraction.png
 python -m analysis.plot strip   results/exp5_operations --x task --out figures/fig5_operations.png
 python -m analysis.plot heatmap results/exp5b_grokfast_hparams --x lamb --y alpha --out figures/fig6_hparams.png
 ```

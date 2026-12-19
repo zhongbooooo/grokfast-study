@@ -1,0 +1,21 @@
+name: exp3b_grokfast_extra
+description: >
+  Robustness check for the fair comparison: exp3 gave the baseline two
+  learning rates but Grokfast only lr 1e-3. Here Grokfast also gets lr 3e-3,
+  on its two best regularisers from exp3 and on the baseline's best one
+  (extra budget for Grokfast only). Rank together with exp3:
+  python -m analysis.select_best results/exp3_tuning results/exp3b_grokfast_extra --out ...
+base:
+  task: mul
+  train_frac: 0.5
+  max_steps: 20000
+  patience_steps: 0
+  filter: ema
+  alpha: 0.98
+variants:
+  - label: grokfast_ema
+grid:
+  "optimizer,weight_decay": [[adam, 0.005], [adamw, 3.0], [adamw, 1.0]]
+  lamb: [1.0, 2.0]
+  lr: [3.0e-3]
+seeds: [0, 1, 2]

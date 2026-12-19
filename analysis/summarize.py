@@ -8,7 +8,9 @@ Examples:
         --md tables/exp2.md
 
 Steps are "steps until validation accuracy first reaches 95%" unless --metric
-says otherwise. Runs that never got there are counted, not dropped: the
+says otherwise. median_stable95 = steps until val acc reaches 95% and never
+again falls below 90% for the rest of the run (meaningful for long runs such
+as exp3c_stability; short runs stop 1,000 steps after grokking). Runs that never got there are counted, not dropped: the
 median treats them as slower than every run that did, and mean/std use only
 the runs that grokked.
 """
@@ -20,7 +22,8 @@ from pathlib import Path
 
 import numpy as np
 
-from .common import by_group, fmt_steps, geomean, grok_steps, load, median_or_censored, paired_ratios
+from .common import (by_group, fmt_steps, geomean, grok_steps, load, median_or_censored, paired_ratios,
+                     stable_steps)
 
 
 def table(runs, metric):
@@ -47,6 +50,8 @@ def table(runs, metric):
             "median_time_to_grok_s": f"{med('time_val95_s'):.1f}" if not math.isnan(med("time_val95_s")) else "-",
             "ms_per_step": f"{med('time_per_step_ms'):.2f}",
             "worst_val_after_grok": f"{min(min_after):.3f}" if min_after else "-",
+            "median_final_val": f"{np.median([r['metrics']['final']['val_acc'] for r in rs]):.3f}",
+            "median_stable95": fmt_steps(median_or_censored(stable_steps(rs)), budget),
             "diverged": sum(r["metrics"]["diverged"] for r in rs),
         })
     return rows

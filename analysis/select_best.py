@@ -37,7 +37,7 @@ def rank(runs):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("dir")
+    ap.add_argument("dir", nargs="+", help="one or more tuning result directories, ranked together")
     ap.add_argument("--out", required=True)
     ap.add_argument("--name", default="exp3_final")
     ap.add_argument("--seeds", type=int, nargs="+", default=[100, 101, 102, 103, 104])

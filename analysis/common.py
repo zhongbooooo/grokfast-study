@@ -41,6 +41,24 @@ def grok_steps(runs, metric="step_val95"):
                      for r in runs], dtype=float)
 
 
+def stable_step(run, thr=0.95, floor=0.90):
+    """First evaluation with val acc >= thr after which val acc never falls
+    below `floor` for the rest of the run (None if there is none). Computed
+    from the stored history (every 10 steps up to 2,000, then every 100), so
+    it only means something for runs that kept going after grokking."""
+    h = run["history"]
+    best, suffix_min = None, math.inf
+    for s, v in zip(reversed(h["step"]), reversed(h["val_acc"])):
+        suffix_min = min(suffix_min, v)
+        if v >= thr and suffix_min >= floor:
+            best = s
+    return best
+
+
+def stable_steps(runs):
+    return np.array([s if (s := stable_step(r)) is not None else math.inf for r in runs], dtype=float)
+
+
 def median_or_censored(values):
     """Median, where +inf (never grokked) counts as slower than everything."""
     v = np.sort(np.asarray(values, dtype=float))
