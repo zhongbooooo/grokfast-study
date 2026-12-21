@@ -1,6 +1,6 @@
 # Where does Grokfast's 50× speed-up come from?
 
-**Deep Learning Project 3 (Fall 2026).** Team: *names here*. Report: [`report/report.pdf`](report/report.pdf).
+**Deep Learning Project 3 (Fall 2026).** Team: Mengqi Jia, Zhongbo Liu, and Peiwen Peng. Report: [`report/report.pdf`](report/report.pdf).
 
 Grokfast (Lee et al., 2024) reports that amplifying the slow part of the
 gradient makes a small transformer "grok" modular multiplication about 50×
@@ -25,11 +25,16 @@ saved runs in `results/` by `bash make_figures.sh`.
 | Finding | Evidence |
 |---|---|
 | **Reproduction.** Official setting: baseline 65,440 steps (4/5 seeds grok within 100k), Grokfast-EMA 1,210, Grokfast-MA 1,030; paired speed-up ×53–60 (paper: ×44–50). | `tables/exp1.md`, `tables/exp2.md`, `figures/fig1_curves.png` |
-| **The 2×2.** Weight decay alone: ×10–12; filter alone: ×3–4; both: ×53. Effects multiply (filter ×3.8 without and ×4.6 with weight decay); about 60–70% of the speed-up (on a log scale) comes from weight decay. | `tables/exp2.md`, `figures/fig2_factorial.png` |
+| **The 2×2.** Weight decay alone: ×10–12; EMA filter alone: ×3.0; both: ×53. Effects multiply (EMA filter ×3.0 without and ×5.3 with weight decay); about 60–70% of the speed-up (on a log scale) comes from weight decay. | `tables/exp2.md`, `figures/fig2_factorial.png` |
 | **Fair comparison.** Same tuning budget (12 configurations each), selected on validation, reported on test with 5 fresh seeds: tuned baseline (AdamW, wd 1, lr 3e-3) 510 steps vs tuned Grokfast (Adam + L2 0.005, λ 2) 1,510 — baseline ×3.2 faster on every seed. Unchanged when Grokfast gets 6 extra configurations (18 runs) with lr 3e-3. | `tables/exp3_final.md`, `tables/exp3b_ranking.txt`, `figures/fig3b_tuning_with_extra.png` |
 | **Generalisation.** Baseline ×2.3–3.1 faster on +, −, ×, ÷ and ×2.3–2.5 at 30–60% training data (×6 at 70%, noisy). Neither method groks x²+xy+y² within 20k steps. | `tables/exp4.md`, `tables/exp5.md`, `figures/fig4_fraction.png`, `figures/fig5_operations.png` |
 | **Stability (failure case).** The fastest plain configurations keep collapsing after grokking (val acc down to 6–12%) and never stay above 90% within 10k steps. Requiring stable generalisation, the best configuration of each method is similar (baseline 1,890, Grokfast 2,700–3,000 steps on held-out seeds). An apparent stability advantage for Grokfast on seeds 100–102 did not replicate on seeds 103–107. | `tables/exp3c.md`, `tables/exp3c_heldout.md`, `figures/fig3c_stability_all_seeds.png` |
 | **Weight norm does not set the grok time.** With weight decay both methods follow the same weight-norm trajectory, yet Grokfast groks at norm ≈50 and the baseline only at ≈20. | `figures/fig2_weight_norm.png` |
+
+### Additional experiments
+
+- **Grokfast-MA factorial (12 runs).** MA reached 95% validation accuracy in all three seeds at each weight decay setting. The median fell from 2,790 steps at weight decay 0 to 1,030 at 0.01. The unfiltered baseline reached the threshold in two of three seeds at 0 and one of three at 0.01 within 100,000 steps. [Table](tables/exp2b_factorial_ma.md) · [Runs](results/exp2b_factorial_ma/)
+- **Grokfast-EMA hyperparameters (54 runs).** All seeds reached 95% validation accuracy at λ = 1, 2, and 5 for each tested α. At λ = 10, all seeds reached the threshold at α = 0.90 and 0.99, while none did at α = 0.98. At λ = 20 or 50, none reached 95% within 20,000 steps. The runs recorded zero numerical divergences. [Table](tables/exp5b_grokfast_hparams.md) · [Heatmap](figures/exp5b_heatmap.png) · [Runs](results/exp5b_grokfast_hparams/)
 
 ## Setup
 
@@ -69,13 +74,13 @@ exp2 reuses exp1, exp4 and exp5 reuse exp2).
 |---|---|---|---|
 | `exp1_reproduce.yaml` | 9 | Do we reproduce the official 39,890 vs 790 / 910 steps? | Task 1 |
 | `exp2_factorial.yaml` | 20 | Filter on/off × weight decay on/off (EMA) | Task 2, controlled exp. |
-| `exp2b_factorial_ma.yaml` | 12 | The same 2×2 for Grokfast-MA (*optional, not run: no results*) | – |
+| `exp2b_factorial_ma.yaml` | 12 | The same 2×2 for Grokfast-MA (completed, 12/12 runs) | – |
 | `exp3_tuning.yaml` → `select_best` → final | 72 + 10 | Equal-budget tuning; select on val, report on test with new seeds | Task 3, fair comparison |
 | `exp3b_grokfast_extra.yaml` | 18 | Grokfast also gets lr 3e-3 (extra budget for Grokfast only) | Task 3, robustness |
 | `exp3c_stability.yaml` | 18 | Top-3 configs per method for 10k steps: does fast grokking stay? | Task 3, failure cases |
 | `exp4_fraction.yaml` | 30 | Training fraction 30–70% with each method's tuned config | Controlled exp. |
 | `exp5_operations.yaml` | 30 | + − × ÷ and x²+xy+y² with each method's tuned config | Generalisation, failure cases |
-| `exp5b_grokfast_hparams.yaml` | 54 | Grokfast's α × λ, including unstable λ (*optional, not run: no results*) | – |
+| `exp5b_grokfast_hparams.yaml` | 54 | Grokfast-EMA α × λ sweep (completed, 54/54 runs) | – |
 
 ```bash
 python sweep.py configs/exp2_factorial.yaml --dry-run       # list runs
@@ -110,7 +115,7 @@ python -m analysis.plot curves  results/exp2_factorial --metric weight_norm --ou
 python -m analysis.plot ranked  results/exp3_tuning --out figures/fig3_tuning.png
 python -m analysis.plot line    results/exp4_fraction --x train_frac --out figures/fig4_fraction.png
 python -m analysis.plot strip   results/exp5_operations --x task --out figures/fig5_operations.png
-python -m analysis.plot heatmap results/exp5b_grokfast_hparams --x lamb --y alpha --out figures/fig6_hparams.png
+python -m analysis.plot heatmap results/exp5b_grokfast_hparams --x lamb --y alpha --out figures/exp5b_heatmap.png
 ```
 
 `--pair A B` prints the per-seed speed-up steps(A) / steps(B) and its
@@ -160,7 +165,7 @@ report/           report.pdf, its LaTeX source, and build_pdf.py (typesets the r
 ## Compute
 
 All experiments ran on one NVIDIA Tesla T4 (Google Colab), three runs at a time.
-216 runs were trained (2.0 M optimisation steps, 16.9 run-hours, about 5.6 hours
+For the main experiments, 216 runs were trained (2.0 M optimisation steps, 16.9 run-hours, about 5.6 hours
 of wall-clock time); 21 more were cut from identical earlier runs. A single run
 takes 6.6 ms per step for the baseline and 6.2 ms for Grokfast-EMA when it has
 the GPU to itself (about 20 ms per step when three share it). Each result JSON
