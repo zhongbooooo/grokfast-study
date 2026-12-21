@@ -1,338 +1,323 @@
-\documentclass[10pt,twocolumn]{article}
-\usepackage[letterpaper,margin=0.7in,columnsep=0.24in]{geometry}
-\usepackage{fontspec}
-\setmainfont{Latin Modern Roman}
-\setmonofont{Latin Modern Mono}[Scale=0.95]
-\usepackage{newunicodechar}
-\newunicodechar{λ}{\ensuremath{\lambda}}
-\newunicodechar{α}{\ensuremath{\alpha}}
-\newunicodechar{∈}{\ensuremath{\in}}
-\newunicodechar{→}{\ensuremath{\rightarrow}}
-\newunicodechar{≤}{\ensuremath{\le}}
-\newunicodechar{≈}{\ensuremath{\approx}}
-\newunicodechar{−}{\ensuremath{-}}
-\newunicodechar{⁻}{\ensuremath{^{-}}}
-\usepackage{amsmath,graphicx,booktabs,xcolor,enumitem}
-\usepackage[font=small,labelfont=bf,skip=4pt]{caption}
-\usepackage[colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue!55!black]{hyperref}
-\setcounter{secnumdepth}{0}
-\providecommand{\tightlist}{\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}}
-\setlist{leftmargin=1.3em,topsep=2pt}
-\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
-\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
-\setlength{\floatsep}{6pt plus 2pt minus 2pt}
-\setlength{\abovecaptionskip}{3pt}
-\renewcommand{\topfraction}{0.9}\renewcommand{\dbltopfraction}{0.9}
-\renewcommand{\textfraction}{0.08}\renewcommand{\floatpagefraction}{0.8}
-\renewcommand{\dblfloatpagefraction}{0.8}
-\usepackage{titlesec}
-\titlespacing*{\section}{0pt}{8pt plus 2pt}{3pt}
-\titlespacing*{\subsection}{0pt}{6pt plus 2pt}{2pt}
-\titleformat*{\section}{\large\bfseries}
-\titleformat*{\subsection}{\normalsize\bfseries}
-\title{\vspace{-1.2em}\Large\bfseries Where does Grokfast's 50× speed-up come from? Disentangling gradient filtering from weight decay}
-\author{{[}Name 1{]}, {[}Name 2{]}, {[}Name 3{]}\\[2pt]\small Code, saved runs and notebooks: \url{https://github.com/zhongbooooo/grokfast-study}}
-\date{\vspace{-1.2em}}
-\begin{document}
+\documentclass[10pt]{article}
+% NeurIPS camera-ready layout: 5.5in x 9in text block, Times, rules around the title,
+% indented abstract, author-year citations.
+\usepackage[letterpaper,textwidth=5.5in,textheight=9in,top=1in,headheight=12pt,headsep=25pt,footskip=30pt]{geometry}
+\usepackage{times}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{booktabs,multirow}
+\usepackage{graphicx}
+\graphicspath{{../figures/}}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{microtype}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\captionsetup{skip=4pt}
+\usepackage[round]{natbib}
+\usepackage[hidelinks]{hyperref}
+\renewcommand{\normalsize}{\fontsize{10}{11}\selectfont}
+\renewcommand{\small}{\fontsize{9}{10}\selectfont}
+\normalsize
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt}
+\widowpenalty=10000 \clubpenalty=10000 \flushbottom \sloppy
 \makeatletter
-\twocolumn[\begin{@twocolumnfalse}
-\maketitle
-\vspace{-1.2em}\begin{abstract}
-Grokfast (Lee et al., 2024) amplifies the slowly varying part of the gradient and reports that a small transformer groks modular multiplication about 50× faster. In the official comparison, however, the baseline is trained without weight decay while Grokfast is trained with it. We reproduce the result (53--60× in our runs) and then separate the two factors with a 2×2 experiment: weight decay alone gives about 10--12× and the gradient filter about 3--5×, and the two effects multiply. We then compare the methods fairly, with the same tuning budget for each, selection on validation data and reporting on test data with fresh seeds. A tuned plain optimiser (AdamW) reaches 95\% validation accuracy about 3× sooner than tuned Grokfast. This holds when Grokfast gets extra learning-rate tuning, on four of five arithmetic tasks, and at every training-set size from 30\% to 70\%. The fastest plain configurations are, however, unstable after grokking. When stable generalisation is required, the best configurations of the two methods perform similarly. A stability advantage for Grokfast that we saw on our first three seeds did not replicate on five held-out seeds.
-\end{abstract}
-\vspace{0.8em}
-\end{@twocolumnfalse}]
+\renewcommand{\section}{\@startsection{section}{1}{\z@}{-2.0ex \@plus -0.5ex \@minus -0.2ex}{1.5ex \@plus 0.3ex \@minus 0.2ex}{\large\bf\raggedright}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{\z@}{-1.8ex \@plus -0.5ex \@minus -0.2ex}{0.8ex \@plus 0.2ex}{\normalsize\bf\raggedright}}
+\renewenvironment{abstract}{\vskip .075in\centerline{\large\bf Abstract}\vspace{.5ex}\begin{quote}}{\par\end{quote}\vskip 1ex}
 \makeatother
+\newcommand{\x}{\ensuremath{\times}}
 
-\section{1 Introduction}
+\begin{document}
+\thispagestyle{plain}
+\vbox{\hsize\textwidth\linewidth\hsize
+\hrule height 4pt\vskip 0.25in
+\centering{\LARGE\bf Where Does Grokfast's 50\x{} Speed-up Come From?\\[2pt]
+\Large\bf Disentangling Gradient Filtering from Weight Decay\par}
+\vskip 0.29in\hrule height 1pt\vskip 0.09in}
+\vskip 0.25in
+\begin{center}
+{\bf Zhongbo Liu \qquad Mengqi Jia \qquad Peiwen Peng}\\
+NYU Tandon School of Engineering\\[10pt]
+Deep Learning Project 3, Fall 2026\\
+Code: \url{https://github.com/zhongbooooo/grokfast-study}
+\end{center}
+\vskip 0.2in
 
-In \emph{grokking}, a network trained on a small algorithmic dataset fits its training set early, but only generalises much later (Power et al., 2022). On modular arithmetic, a two-layer transformer can reach 100\% training accuracy within a few hundred steps and still need tens of thousands more steps to generalise. Methods that shorten this delay are interesting both in practice and for understanding what drives generalisation.
+\begin{abstract}
+Grokfast \citep{lee2024grokfast} amplifies the slowly varying part of the gradient and reports that a small transformer groks modular multiplication about 50\x{} faster. In the official comparison, however, only the Grokfast runs use weight decay. We reproduce the speed-up (53--60\x) and separate the two factors with 2\x2 experiments. The split depends on the filter. For the exponential-moving-average variant (Grokfast-EMA), weight decay contributes about 10--17\x{} and the filter 3--5\x{}. For the moving-average variant (Grokfast-MA), the filter alone gives about 23\x. We then compare the methods under an equal tuning budget, selecting on validation data and reporting on test data with fresh seeds. Tuned AdamW groks about 3\x{} sooner than tuned Grokfast-EMA. This holds on four of five tasks, at all five training-set sizes, with extra learning-rate tuning for Grokfast and over a sweep of its $\alpha$ and $\lambda$. Tuned Grokfast-MA closes about half of the gap but is still 1.5\x{} slower. The fastest AdamW configurations, however, keep collapsing after they grok, while Grokfast-MA stays above 95\% validation accuracy in the 1,000 steps after grokking.
+\end{abstract}
 
-Grokfast (Lee et al., 2024) treats the parameter updates as a signal over time. It low-pass filters the gradient and adds the slow component back, amplified. The paper reports that this makes grokking up to 50× faster. In the official repository, the baseline for that comparison is trained with Adam and no weight decay. The two Grokfast runs add a weight decay of 0.01 (moving-average filter) and 0.005 (exponential-moving-average filter). Weight decay is itself one of the strongest known grokking accelerators (Power et al., 2022; Liu et al., 2023), so the headline number mixes two interventions.
+\section{Introduction}
+In \emph{grokking}, a network trained on a small algorithmic dataset fits its training set early but generalizes only much later \citep{power2022grokking}. On modular arithmetic, a two-layer transformer can reach 100\% training accuracy within a few hundred steps and still need tens of thousands more to generalize. Methods that shorten this delay are interesting both in practice and for understanding what drives generalization.
 
-We ask three questions:
+Grokfast \citep{lee2024grokfast} treats the sequence of gradients as a signal over time. It low-pass filters the gradient and adds the slow component back, amplified, and reports that this makes grokking up to 50\x{} faster. In the official repository, the baseline for that comparison is trained with Adam and no weight decay, while the two Grokfast runs add a weight decay of 0.01 (moving-average filter) and 0.005 (exponential-moving-average filter). Weight decay is itself one of the strongest known grokking accelerators \citep{power2022grokking,liu2023omnigrok}, so the headline number mixes two interventions.
 
-\begin{enumerate}
-\def\labelenumi{\arabic{enumi}.}
-\tightlist
-\item
-  How much of the speed-up comes from the gradient filter, and how much from the weight decay added with it?
-\item
-  When both methods get the same tuning budget, how much advantage does Grokfast keep?
-\item
-  Do the answers change with the arithmetic task or the amount of training data?
-\end{enumerate}
+We ask three questions.
+(1) How much of the speed-up comes from the gradient filter, and how much from the weight decay added with it?
+(2) When both methods get the same tuning budget, how much advantage does Grokfast keep?
+(3) Do the answers change with the arithmetic task or the amount of training data?
 
-Our findings:
+\textbf{Findings.}
+(i) The Grokfast speed-up reproduces at 53--60\x{} (the paper reports 44--50\x).
+(ii) For Grokfast-EMA, roughly 60--70\% of the speed-up, on a log scale, comes from weight decay. For Grokfast-MA, about three quarters comes from the filter.
+(iii) Under an equal tuning budget, tuned AdamW groks about 3\x{} sooner than tuned Grokfast-EMA and 1.5\x{} sooner than tuned Grokfast-MA, on every held-out test seed.
+(iv) The fastest AdamW configurations are unstable after grokking. By a stable-generalization criterion, AdamW and Grokfast-EMA are similar, and Grokfast-MA was the only method that never dropped below 95\% right after grokking.
 
-\begin{itemize}
-\tightlist
-\item
-  \textbf{Reproduction.} In the official setting Grokfast groks 53--60× faster than the baseline (the paper reports 44--50×).
-\item
-  \textbf{Decomposition.} Weight decay accounts for a factor of about 10--12 and the filter for about 3--5. The two effects multiply, so roughly 60--70\% of the speed-up, on a log scale, comes from weight decay.
-\item
-  \textbf{Fair comparison.} With an equal tuning budget, a plain AdamW configuration reaches 95\% validation accuracy about 3× sooner than the best Grokfast configuration. This holds on every one of five held-out test seeds, on four of five tasks and at all five training-set sizes.
-\item
-  \textbf{Stability.} The fastest plain configurations keep collapsing after they grok. Measured by \emph{stable} generalisation, the best configurations of both methods are similar. We report one apparent Grokfast advantage that did not survive held-out seeds.
-\end{itemize}
+\section{Related work}
+\textbf{Grokking.} \citet{power2022grokking} observed delayed generalization on small algorithmic datasets and found weight decay to be the most effective intervention for speeding it up. \citet{nanda2023progress} reverse-engineered a grokked modular-addition transformer, which implements a Fourier-based algorithm, and showed that weight decay gradually removes the memorizing solution. Omnigrok \citep{liu2023omnigrok} ties grokking to the weight norm: large initial weights cause the delay, and keeping the norm at a suitable value removes it. \citet{thilak2022slingshot} describe the \emph{slingshot} effect, a cycle of loss spikes and recoveries late in training with adaptive optimizers. It resembles the repeated collapses we see in Section~\ref{sec:stability}.
 
-\section{2 Related work}
+\textbf{Accelerating grokking.} Grokfast \citep{lee2024grokfast} filters gradients with a moving average (MA) or an exponential moving average (EMA) and adds the filtered signal back, amplified. \citet{tveit2025muon} report faster grokking with the Muon optimizer than with AdamW. Two recent sources raise the issue we test. A blog post \citep{lesswrong2025} noted that the Grokfast baseline has no weight decay and reported a weight-decay baseline grokking in about 2,000 steps. \citet{kazanskii2026tame} found tuned weight decay to accelerate grokking much more than Grokfast. Neither separates the two factors in a factorial design, controls the tuning budget, or examines stability, which is what we add.
 
-\textbf{Grokking.} Power et al.~(2022) observed delayed generalisation on small algorithmic datasets and found weight decay to be the most effective intervention for speeding it up. Nanda et al.~(2023) reverse-engineered a grokked modular-addition transformer: it implements a Fourier-based algorithm. They also showed that weight decay gradually removes the memorising solution. Liu et al.~(2023, Omnigrok) tie grokking to the weight norm: large initial weights cause the delay, and keeping the norm at a suitable value removes it. Thilak et al.~(2022) describe the \emph{slingshot} effect, a cycle of loss spikes and recoveries late in training with adaptive optimisers. It resembles the repeated collapses we see in Section 4.4.
+\textbf{Fair optimizer comparisons.} \citet{choi2019empirical} show that conclusions about optimizers can reverse when the hyperparameter search is done carefully and equally for each method. We follow their advice (Section~3).
 
-\textbf{Accelerating grokking.} Grokfast (Lee et al., 2024) filters gradients with a moving average (MA) or an exponential moving average (EMA) and adds the filtered signal back, amplified. Tveit et al.~(2025) report faster grokking with the Muon optimiser than with AdamW. Two non-peer-reviewed or very recent sources raise the issue we test. A 2025 blog post (LessWrong, 2025) noted that the Grokfast baseline has no weight decay and reported a weight-decay baseline grokking in about 2,000 steps. Kazanskii (2026) found tuned weight decay to accelerate grokking much more than Grokfast. Neither separates the two factors in a factorial design, controls the tuning budget, or examines stability, which is what we add.
+\section{Setup and methods}
+\textbf{Task and data.} We use the official Grokfast setting. Each example is the token sequence \texttt{[x, op, y, =]}, and the target is $x\cdot y \bmod 97$ for $0 \le x < 97$ and $0 < y < 97$, giving 9,312 equations. In Section~\ref{sec:tasks} we also use $x+y$, $x-y$, $x\div y$ (multiplication by the modular inverse) and $x^2+xy+y^2$ over the same domain. By default, 50\% of the equations are used for training (4,656, the official size). Unlike the official code, we split the remaining half equally into a validation set (2,328) and a test set (2,328).
 
-\textbf{Fair optimiser comparisons.} Choi et al.~(2019) show that conclusions about optimisers can reverse when the hyperparameter search is done carefully and equally for each method. We follow their advice: the same number of configurations per method, selection on validation data, and reporting on test data with seeds not used for selection.
+\textbf{Model and optimizer.} The model is identical to the official one: a decoder-only transformer with 2 layers, width 128 and 4 heads (422,784 parameters), trained with cross-entropy on the answer token only. Unless stated otherwise we use the official optimizer settings: Adam with learning rate $10^{-3}$, betas (0.9, 0.98), a 10-step linear warm-up and batch size 512. With \texttt{optimizer=adam}, weight decay is the coupled L2 penalty used by the official code. With \texttt{optimizer=adamw} it is decoupled \citep{loshchilov2019adamw}.
 
-\section{3 Setup and methods}
+\textbf{Grokfast.} After each backward pass, the EMA variant replaces the gradient $g_t$ by
+\begin{equation}
+h_t = \alpha\, h_{t-1} + (1-\alpha)\, g_t, \qquad \tilde g_t = g_t + \lambda\, h_t, \qquad h_0 = g_0,
+\end{equation}
+with official defaults $\alpha = 0.98$ and $\lambda = 2$. The MA variant adds $\lambda$ times the mean of the last 100 raw gradients ($\lambda = 5$) once that window is full. We re-implemented both filters and unit-test them against these rules.
 
-\textbf{Task and data.} We use the official Grokfast setting: each example is the token sequence \texttt{{[}x,\ op,\ y,\ ={]}}, and the target is x·y mod 97 for 0 ≤ x \textless{} 97 and 0 \textless{} y \textless{} 97, giving 9,312 equations. For Section 4.5 we also use x+y, x−y, x÷y (multiplication by the modular inverse) and x²+xy+y² over the same domain. By default, 50\% of the equations are used for training (4,656, the official size). Unlike the official code, we split the remaining half equally into a validation set (2,328) and a test set (2,328).
+\textbf{Metrics.} The \emph{grok step} is the first evaluation (every 10 steps) at which validation accuracy reaches 95\%, as in the Grokfast paper. Runs stop 1,000 steps after that point or at a step budget. A run that never reaches 95\% is kept: medians count it as slower than every run that did, and plots show it at the budget. For stability we report the \emph{stable step}, the first step after which validation accuracy has reached 95\% and never again falls below 90\% for the rest of a 10,000-step run, together with the lowest validation accuracy after grokking. We report medians over seeds and compare methods by paired, per-seed ratios. A given seed fixes the data split, the initialization and the minibatch order in every method.
 
-\textbf{Model and optimiser.} The model is identical to the official one: a decoder-only transformer with 2 layers, width 128 and 4 heads (422,784 parameters), trained with cross-entropy on the answer token only. Unless a section says otherwise, we follow the official optimiser settings: Adam with learning rate 10\(^{-3}\) and betas (0.9, 0.98), a 10-step linear warm-up and batch size 512. With \texttt{optimizer=adam}, weight decay is the coupled L2 penalty the official code uses. With \texttt{optimizer=adamw} it is decoupled (Loshchilov and Hutter, 2019).
+\textbf{Fair-comparison protocol.} Each method gets 12 configurations and 3 tuning seeds. Both search the same six regularizers: Adam + L2 $\in \{0.002, 0.005, 0.01\}$ and AdamW $\in \{0.3, 1, 3\}$. The baseline also tunes the learning rate $\in \{10^{-3}, 3\cdot10^{-3}\}$, and Grokfast tunes $\lambda \in \{2, 5\}$ at learning rate $10^{-3}$. We select the configuration with the lowest median validation grok step, re-run it on 5 new seeds, and report the test-set grok step. Section~\ref{sec:fair} then gives Grokfast 6 extra configurations (18 runs) at learning rate $3\cdot10^{-3}$ and runs the same 12-configuration search for Grokfast-MA (window 100).
 
-\textbf{Grokfast.} After each backward pass, the EMA variant replaces the gradient g as follows (official defaults α = 0.98, λ = 2):
+\textbf{Compute.} All runs used a single NVIDIA T4 (Google Colab, and Kaggle for the Grokfast-MA search). The main experiments took 216 runs, 2.0\,M optimization steps and about 5.6 hours of wall-clock time, with three runs sharing the GPU, and the follow-up experiments another 95 runs. On its own, a run takes 6.6\,ms per step without the filter and 6.2\,ms with Grokfast-EMA. The filter's per-step cost is therefore negligible, and we compare methods in steps.
 
-\begin{equation*}
-h_t = \alpha\, h_{t-1} + (1-\alpha)\, g_t, \qquad \tilde g_t = g_t + \lambda\, h_t, \qquad h_0 = g_0
-\end{equation*}
+\section{Results}
 
-The MA variant adds λ times the mean of the last 100 raw gradients (λ = 5), once that window is full. We re-implemented both filters and unit-test them against these rules.
+\subsection{Reproduction}
+With the three official commands, both Grokfast variants grok in about 1,000 steps: EMA at 930, 1,210 and 1,220 steps, and MA at 1,000, 1,030 and 1,060. The paper reports 910 and 790 for single runs. The baseline is slower than the paper's single run (39,890 steps). Over five seeds it grokked at 46,600, 54,790, 65,440 and 68,910 steps, and once not at all within 100,000 steps (median 65,440). Paired by seed, Grokfast-EMA is 53\x{} faster (geometric mean over 4 seeds, range 27--87\x) and Grokfast-MA 60\x{} faster (2 seeds).
 
-\textbf{Metrics.} The \emph{grok step} is the first evaluation, every 10 steps, at which validation accuracy reaches 95\%, as in the Grokfast paper. Runs stop 1,000 steps after that point or at a step budget. A run that never reaches 95\% is kept: medians count it as slower than every run that did, and plots show it at the budget. For stability we report the \emph{stable step}, the first step after which validation accuracy reaches 95\% and never again falls below 90\% for the rest of a 10,000-step run, together with the lowest validation accuracy after grokking. We report medians over seeds and compare methods by paired, per-seed ratios: a given seed fixes the data split, the initialisation and the minibatch order in every method.
+Figure~\ref{fig:curves} shows the grokking picture for the baseline. Training accuracy reaches 99\% at about 400 steps, while validation accuracy climbs slowly and noisily over the next ${\sim}60{,}000$ steps rather than in a sudden jump. With either Grokfast variant, memorization and generalization nearly coincide: training accuracy reaches 99\% at 890 (EMA) and 1,020 (MA) steps.
 
-\textbf{Protocol for the fair comparison.} Each method gets 12 configurations and 3 tuning seeds. Both search the same six regularisers: Adam + L2 ∈ \{0.002, 0.005, 0.01\} and AdamW ∈ \{0.3, 1, 3\}. The baseline also tunes the learning rate ∈ \{10\(^{-3}\), 3·10\(^{-3}\)\}, and Grokfast tunes λ ∈ \{2, 5\} at learning rate 10\(^{-3}\). We select the configuration with the lowest median validation grok step, re-run it on 5 new seeds, and report the test-set grok step. Section 4.3 then gives Grokfast 6 extra configurations (18 runs) with learning rate 3·10\(^{-3}\).
-
-\textbf{Compute.} All runs used one NVIDIA T4 (Google Colab): 216 trained runs, 2.0 M optimisation steps, about 5.6 hours of wall-clock time with three runs sharing the GPU. On its own, a run takes 6.6 ms per step without the filter and 6.2 ms with Grokfast-EMA, so the filter's per-step cost is negligible and we compare methods in steps.
-
-\section{4 Results}
-
-\subsection{4.1 Reproduction}
-
-With the three official commands, both Grokfast variants grok in about 1,000 steps: EMA at 930, 1,210 and 1,220 steps, and MA at 1,000, 1,030 and 1,060. The paper reports 910 and 790 for single runs. The baseline is slower than the paper's single run (39,890 steps). Over five seeds it grokked at 46,600, 54,790, 65,440 and 68,910 steps, and once not at all within 100,000 steps (median 65,440). Paired by seed, Grokfast-EMA is 53× faster (geometric mean over 4 seeds, range 27--87×) and Grokfast-MA 60× faster (2 seeds). The qualitative result reproduces, with a somewhat larger gap than reported.
-
-Figure 1 shows the classic grokking picture for the baseline. Training accuracy reaches 99\% at about 400 steps, while validation accuracy climbs slowly and noisily over the next \textasciitilde60,000 steps. It is not a sudden jump. With either Grokfast variant, memorisation and generalisation nearly coincide: training accuracy reaches 99\% at 890 (EMA) and 1,020 (MA) steps.
-
-\begin{figure*}[t]
+\begin{figure}[t]
 \centering
-\includegraphics[width=0.74\textwidth]{../figures/fig1_curves.png}
-\caption{Official setting (x·y mod 97, 50\% training data, 3 seeds). Solid lines: validation accuracy, median over seeds, with the min--max band. Dashed lines: training accuracy, median. Runs stop 1,000 steps after reaching 99\% validation accuracy or at 100,000 steps.}
-\end{figure*}
+\includegraphics[width=0.88\textwidth]{fig1_curves.png}
+\caption{Official setting ($x\cdot y \bmod 97$, 50\% training data, 3 seeds). Solid: validation accuracy, median over seeds with min--max band. Dashed: training accuracy, median. Runs stop 1,000 steps after reaching 99\% validation accuracy or at 100,000 steps.}
+\label{fig:curves}
+\end{figure}
 
-\subsection{4.2 Separating the filter from weight decay}
-
-We cross Grokfast-EMA (on/off) with weight decay (0 or the official 0.005) and keep everything else at the official setting, with 5 paired seeds per cell.
+\subsection{Separating the filter from weight decay}
+We cross Grokfast-EMA (on/off) with weight decay (0 or the official 0.005) and keep everything else at the official setting, with 5 paired seeds per cell (Tables~\ref{tab:2x2} and \ref{tab:speedup}, Figure~\ref{fig:factorial}). We then repeat the experiment for Grokfast-MA with its official weight decay of 0.01 and 3 seeds per cell.
 
 \begin{table}[t]
-\centering\footnotesize
-\caption{Median steps to 95\% validation accuracy (runs that grokked within 100,000 steps / runs).}
-\begin{tabular}{lrr}
+\centering\small
+\caption{Median steps to 95\% validation accuracy in the two 2\x2 experiments (runs that grokked within 100,000 steps / runs). Each variant is paired with its official weight decay (coupled L2).}
+\label{tab:2x2}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lcc@{\hspace{14pt}}lcc}
 \toprule
- & Weight decay 0 & Weight decay 0.005 \\
+\multicolumn{3}{c}{EMA study (5 seeds)} & \multicolumn{3}{c}{MA study (3 seeds)}\\
+\cmidrule(r{10pt}){1-3}\cmidrule{4-6}
+ & WD 0 & WD 0.005 & & WD 0 & WD 0.01\\
 \midrule
-Baseline (no filter) & 65,440 (4/5) & 5,600 (5/5) \\
-Grokfast-EMA & 17,050 (5/5) & 1,210 (5/5) \\
+Baseline & 65,440 (4/5) & 5,600 (5/5) & Baseline & 68,910 (2/3) & $>$100,000 (1/3)\\
+Grokfast-EMA & 17,050 (5/5) & 1,210 (5/5) & Grokfast-MA & 2,790 (3/3) & 1,030 (3/3)\\
+\bottomrule
+\end{tabular}
+
+\vspace{8pt}
+\caption{Paired speed-up from switching on one factor: geometric mean over seeds where both runs grokked (seeds, range).}
+\label{tab:speedup}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{EMA study} & \multicolumn{2}{c}{MA study}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Switched on & Other off & Other on & Other off & Other on\\
+\midrule
+Weight decay & \x10.1 (4; 4.1--22.5) & \x17.0 (5; 11.8--29.7) & \x0.8 (1) & \x2.8 (3; 2.6--3.1)\\
+Filter & \x3.0 (4; 1.9--4.8) & \x5.3 (5; 2.5--7.5) & \x22.8 (2; 19.6--26.5) & \x61.3 (1)\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{table*}[t]
-\centering\footnotesize
-\caption{Paired speed-up from switching on one factor: geometric mean over seeds where both runs grokked (range).}
-\begin{tabular}{lrr}
-\toprule
-Factor switched on & Other factor off & Other factor on \\
-\midrule
-Weight decay 0.005 & ×10.1 (4 seeds; 4.1--22.5) & ×17.0 (5 seeds; 11.8--29.7) \\
-Grokfast filter & ×3.0 (4 seeds; 1.9--4.8) & ×5.3 (5 seeds; 2.5--7.5) \\
-\bottomrule
-\end{tabular}
-\end{table*}
+Both factors matter, and their effects roughly multiply: $10.1 \times 5.3 \approx 53$, the measured effect of switching both on. On a log scale, weight decay accounts for 58--71\% of the combined speed-up, depending on which factor is counted first. The filter's contribution is real: it shortened the time to grok in all nine paired comparisons. Each factor is somewhat stronger when the other is present, but the seed ranges overlap, so we do not claim an interaction.
 
-Both factors matter, and their effects roughly multiply: ×10.1 × ×5.3 ≈ ×53, the measured effect of switching both on. On a log scale, weight decay accounts for 58--71\% of the combined speed-up, depending on which factor is counted first. The filter's contribution is real: in all nine paired comparisons it shortened the time to grok. Each factor is somewhat stronger when the other is present, but the seed ranges overlap, so we do not claim an interaction.
+The two factors also act differently. Weight decay \emph{delays memorization}: training accuracy reaches 99\% at a median of 5,170 steps instead of 400, and generalization then follows almost at once, at 5,600 steps. The filter leaves memorization fast (610 steps without weight decay) and only brings generalization forward, from 65,440 to 17,050 steps.
 
-The two factors also act differently (Figure 2). Weight decay \emph{delays memorisation}: training accuracy reaches 99\% at a median of 5,170 steps instead of 400. Generalisation then follows almost at once, at 5,600 steps. The filter leaves memorisation fast (610 steps without weight decay) and only brings generalisation forward, from 65,440 to 17,050 steps.
+\textbf{Grokfast-MA.} The moving-average variant tells a different story. On its own, the MA filter speeds grokking up about 23\x, to 2,790 steps. Adding the official L2 of 0.01 then gives a further 2.8\x{}, to 1,030 steps. The same L2 does not help the baseline at all. Two of its three seeds could not even fit the training set (41--43\% training accuracy after 100,000 steps), and the one that grokked was slightly slower than without weight decay. So in the official MA comparison the filter does most of the work, about three quarters of the speed-up on a log scale, and weight decay helps only once the filter is on. This matches Table~\ref{tab:tuning}, where Grokfast-EMA also rescues this L2 setting. Given how strong the MA filter is on its own, Section~\ref{sec:fair} also tunes it under the equal budget.
 
-\begin{figure*}[t]
+\begin{figure}[t]
 \centering
-\includegraphics[width=0.7\textwidth]{../figures/fig2_factorial.png}
-\caption{Steps to 95\% validation accuracy in the 2×2 (log scale). Dots: individual seeds; black bars: medians; triangle: did not grok within 100,000 steps.}
-\end{figure*}
+\includegraphics[width=0.54\textwidth]{fig2_factorial.png}
+\caption{Steps to 95\% validation accuracy in the Grokfast-EMA 2\x2 (log scale). Dots: individual seeds. Black bars: medians. Triangle: did not grok within 100,000 steps.}
+\label{fig:factorial}
+\end{figure}
 
-\subsection{4.3 Fair comparison under an equal tuning budget}
+\subsection{Fair comparison under an equal tuning budget}
+\label{sec:fair}
 
-\begin{table*}[t]
-\centering\footnotesize
-\caption{Equal-budget tuning: median validation grok step over 3 tuning seeds (--: no seed grokked within 20,000 steps; otherwise all 3 grokked unless noted). Bold: each method's selected configuration.}
-\begin{tabular}{lrrrr}
+\begin{table}[t]
+\centering\small
+\caption{Equal-budget tuning: median validation grok step over 3 tuning seeds (--: no seed grokked within 20,000 steps, otherwise all 3 grokked unless noted). Both Grokfast variants use learning rate $10^{-3}$. Bold: each method's selected configuration.}
+\label{tab:tuning}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccc}
 \toprule
-Regulariser & Baseline, lr 10\(^{-3}\) & Baseline, lr 3·10\(^{-3}\) & Grokfast, λ = 2 & Grokfast, λ = 5 \\
+ & \multicolumn{2}{c}{Baseline, lr} & \multicolumn{2}{c}{Grokfast-EMA} & \multicolumn{2}{c}{Grokfast-MA}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Regularizer & $10^{-3}$ & $3\cdot10^{-3}$ & $\lambda=2$ & $\lambda=5$ & $\lambda=2$ & $\lambda=5$\\
 \midrule
-Adam + L2 0.002 & 1,510 & 890 & 1,790 & 1,660 \\
-Adam + L2 0.005 & 5,590 & -- & \textbf{1,210} & 1,810 \\
-Adam + L2 0.01 & -- & -- & 2,010 & 4,190 \\
-AdamW 0.3 & 3,410 & 1,270 & 7,490 & 8,310 \\
-AdamW 1 & 1,030 & \textbf{490} & 2,430 & 3,560 \\
-AdamW 3 & 750 & -- & 1,220 & 5,860 (2/3) \\
+Adam + L2 0.002 & 1,510 & 890 & 1,790 & 1,660 & 1,320 & 1,160\\
+Adam + L2 0.005 & 5,590 & -- & \textbf{1,210} & 1,810 & 1,020 & 1,120\\
+Adam + L2 0.01 & -- & -- & 2,010 & 4,190 & 3,770 & 1,030\\
+AdamW 0.3 & 3,410 & 1,270 & 7,490 & 8,310 & 2,130 & 1,670\\
+AdamW 1 & 1,030 & \textbf{490} & 2,430 & 3,560 & 1,260 & 1,080\\
+AdamW 3 & 750 & -- & 1,220 & 5,860 (2/3) & 580 & \textbf{550}\\
 \bottomrule
 \end{tabular}
-\end{table*}
+\end{table}
 
-The search selects AdamW with weight decay 1 and learning rate 3·10\(^{-3}\) for the baseline. For Grokfast it selects exactly the official configuration. Re-run on five fresh seeds and measured on the \textbf{test} set, the tuned baseline groks in a median of \textbf{510} steps (502 ± 66) and tuned Grokfast in \textbf{1,510} (1,606 ± 323). The baseline is faster on every seed, by ×3.2 on average (range 2.5--4.2).
+The search selects AdamW with weight decay 1 and learning rate $3\cdot10^{-3}$ for the baseline. For Grokfast-EMA it selects exactly the official configuration (Table~\ref{tab:tuning}). Re-run on five fresh seeds and measured on the \textbf{test} set, the tuned baseline groks in a median of \textbf{510} steps ($502 \pm 66$) and tuned Grokfast-EMA in \textbf{1,510} ($1{,}606 \pm 323$). The baseline is faster on every seed, by 3.2\x{} on average (range 2.5--4.2).
 
 Three checks support this result.
+\emph{Learning rate.} The baseline's advantage over Grokfast-EMA does not come from its learning-rate search. At learning rate $10^{-3}$ alone, its best configuration (AdamW 3, 750 steps) still beats Grokfast-EMA's best (1,210).
+\emph{Extra budget for Grokfast.} We gave Grokfast 6 more configurations (its two best regularizers and the baseline's best, $\lambda \in \{1, 2\}$) at learning rate $3\cdot10^{-3}$. Only 5 of these 18 runs grokked within 20,000 steps, and the best median was 12,280 steps. With 18 configurations against the baseline's 12, Grokfast's ranking is unchanged (plot in \texttt{figures/fig3b\_tuning\_with\_extra.png}).
+\emph{Robustness across configurations.} Grokfast-EMA is the more forgiving method in one respect: 11 of its 12 configurations grokked on every tuning seed, against 8 of 12 for the baseline. All four baseline failures used learning rate $3\cdot10^{-3}$ or the strongest L2.
 
-\begin{itemize}
-\tightlist
-\item
-  \textbf{Learning rate.} The baseline's advantage does not come from its learning-rate search. At learning rate 10\(^{-3}\) alone, its best configuration (AdamW 3, 750 steps) still beats Grokfast's best (1,210).
-\item
-  \textbf{Extra budget for Grokfast.} We gave Grokfast 6 more configurations (its two best regularisers and the baseline's best, λ ∈ \{1, 2\}) at learning rate 3·10\(^{-3}\). Only 5 of these 18 runs grokked within 20,000 steps, and the best median was 12,280 steps. With 18 configurations against the baseline's 12, Grokfast's ranking is unchanged (Figure 3).
-\item
-  \textbf{Robustness across configurations.} Grokfast is the more forgiving method in one respect: 11 of its 12 configurations grokked on every tuning seed, against 8 of 12 for the baseline. All four baseline failures used learning rate 3·10\(^{-3}\) or the strongest L2.
-\end{itemize}
+\textbf{Grokfast-MA under the same budget.} We ran the same 12-configuration search for Grokfast-MA (right columns of Table~\ref{tab:tuning}). It is the most robust of the three methods: all 36 tuning runs grokked. The search selects AdamW 3 with $\lambda=5$, which on the same test seeds 100--104 groks in a median of \textbf{750} steps ($738 \pm 59$). That is 2.2\x{} faster than tuned Grokfast-EMA (range 1.7--2.7) but still 1.5\x{} slower than the tuned baseline (range 1.25--1.70), on every seed (Figure~\ref{fig:tunedmethods}a). This time the baseline's lead does come from its learning-rate search. At learning rate $10^{-3}$, where both Grokfast variants were tuned, the best baseline (AdamW 3, 750 validation steps) is slower than the best Grokfast-MA (550) with the same regularizer. Unlike the EMA filter, the MA filter does not slow AdamW down: at each of the three decay values it is faster than, or about as fast as, the baseline.
 
-Table 3 also shows that the filter's effect depends on how weight decay is applied. With Adam + L2 at 0.005--0.01, the filter helps a lot: it speeds grokking up 4.6× and rescues the L2 0.01 setting, where the baseline does not even fit its training set. With decoupled AdamW decay, it slows grokking down by 1.6--2.4×. One possible explanation, which we did not test: with coupled L2, the penalty passes through Adam's normalisation together with the loss gradient. Amplifying the loss gradient by up to 1+λ then weakens the penalty's relative pull, much like using a smaller L2 coefficient. AdamW's decoupled decay is not affected.
-
-\begin{figure*}[t]
+\begin{figure}[t]
 \centering
-\includegraphics[width=0.78\textwidth]{../figures/fig3b_tuning_with_extra.png}
-\caption{Each method's configurations sorted from best to worst by median validation grok step (3 tuning seeds). Baseline: the 12 equal-budget configurations. Grokfast-EMA: the same 12 plus the 6 extra configurations at learning rate 3·10\(^{-3}\). Triangles: did not grok within 20,000 steps.}
-\end{figure*}
+\includegraphics[width=\textwidth]{fig_tuned_methods.png}
+\caption{The three tuned configurations on test seeds 100--104. (a) Steps to 95\% test accuracy. Gray lines join runs with the same seed. Black bars: medians. (b) Validation accuracy of each run, which stops 1,000 steps after grokking. The baseline groks first but keeps dropping afterwards, and Grokfast-MA stays above 95\%.}
+\label{fig:tunedmethods}
+\end{figure}
 
-\subsection{4.4 Fast is not the same as stable}
-
-The tuned baseline sometimes lost most of its validation accuracy right after grokking: the worst value within 1,000 steps of grokking was 11.5\%. To check whether fast grokking lasts, we trained the three best configurations of each method for 10,000 steps without early stopping. We first used seeds 100--102, then five held-out seeds, 103--107.
-
-\begin{table*}[t]
-\centering\footnotesize
-\caption{Long runs of the top-3 configurations from Table 3. ``Stable'': median step after which validation accuracy never again falls below 90\%. Pairs of values give seeds 100--102 / 103--107.}
-\begin{tabular}{lrrr}
-\toprule
-Configuration & First 95\% & Stable & Lowest val. acc. after grokking (103--107) \\
-\midrule
-Baseline 1st: AdamW 1, lr 3·10\(^{-3}\) & 520 / 440 & 9,600 / 9,900 & 6\% \\
-Baseline 2nd: AdamW 3, lr 10\(^{-3}\) & 840 / 900 & 10,000 / \textgreater10,000 & 11\% \\
-Baseline 3rd: Adam + L2 0.002, lr 3·10\(^{-3}\) & 1,040 / 1,190 & 3,600 / \textbf{1,890} & 23\% \\
-Grokfast 1st: official (Adam + L2 0.005, λ 2) & 1,500 / 1,580 & 3,200 / 3,000 & 21\% \\
-Grokfast 2nd: AdamW 3, λ 2 & 880 / 1,160 & 7,200 / 3,300 & 24\% \\
-Grokfast 3rd: Adam + L2 0.002, λ 5 & 2,340 / 2,690 & \textbf{2,400} / 2,700 & 78\% \\
-\bottomrule
-\end{tabular}
-\end{table*}
-
-The two fastest baseline configurations never settle. Their validation accuracy keeps collapsing to 6--20\% and recovering, and the median run is not stable within 10,000 steps (Figure 4). On held-out seeds, baseline 2nd even ends at a median of 70\% validation accuracy. These repeated collapses look like the slingshot effect (Thilak et al., 2022). The grok-step metric used for tuning cannot see them: it rewards configurations that touch 95\% early, whether or not they stay there.
-
-On seeds 100--102, the configuration that became stable soonest was Grokfast 3rd (2,400 steps, against 3,600 for the best baseline). That suggested Grokfast's real advantage might be stability rather than speed. However, these seeds were also used to choose the configurations, so we re-ran all six on five new seeds. There the order reverses: baseline 3rd becomes stable in 1,890 steps, and the Grokfast configurations in 2,700--3,300. Under a stability criterion, the best configuration of each method becomes stable in roughly 2,000--3,000 steps, and neither method wins consistently. The one stability property that does replicate is the depth of the dips: the slow, small-L2 Grokfast configuration never fell below 78\% after grokking (81\% on the first seeds). Because the stored history is sampled every 100 steps after step 2,000, very short dips can be missed, for both methods alike.
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.78\textwidth]{../figures/fig3c_stability_all_seeds.png}
-\caption{Validation accuracy (solid) and training accuracy (dashed) of the selected configurations over 8 seeds (100--107), trained for 10,000 steps without early stopping. Lines: medians; bands: min--max. The baseline's band keeps reaching down after grokking, as individual runs collapse and recover.}
-\end{figure*}
-
-\subsection{4.5 Other tasks and other amounts of data}
-
-We re-ran the two tuned configurations from Section 4.3 on four other tasks and at five training-set sizes, with 3 seeds each and a 20,000-step budget. Both configurations were chosen on x·y mod 97 with 50\% training data, so neither method was tuned for the new settings.
+\emph{Grokfast's own hyperparameters.} The tuning grid above keeps $\alpha$ fixed at 0.98. We therefore also swept $\alpha \in \{0.9, 0.98, 0.99\}$ and $\lambda \in \{1, 2, 5, 10, 20, 50\}$ at the official Adam + L2 0.005, with 3 seeds each (Table~\ref{tab:alphalambda}). No cell beats the official $\alpha=0.98$, $\lambda=2$, and $\lambda=1$ comes close. Stronger amplification only hurts: $\lambda=5$--10 slows grokking by up to 6\x{}, and from $\lambda=20$ on no run grokked within 20,000 steps, nor did any fit its training set (final training accuracy 13--74\%). Grokfast-EMA's deficit against tuned AdamW is therefore not caused by an untuned filter.
 
 \begin{table}[t]
-\centering\footnotesize
-\caption{Median steps to 95\% validation accuracy, tuned configurations (--: no seed grokked within 20,000 steps). The paired ratio is Grokfast steps divided by baseline steps, as a geometric mean over seeds.}
-\begin{tabular}{lrrrrr}
+\centering\small
+\caption{Grokfast-EMA at the official Adam + L2 0.005: median validation grok step over 3 seeds (--: no seed grokked within 20,000 steps, all other cells 3/3). Bold: official setting.}
+\label{tab:alphalambda}
+\begin{tabular}{lcccccc}
 \toprule
-Task & x+y & x−y & x·y & x÷y & x²+xy+y² \\
+ & $\lambda=1$ & $\lambda=2$ & $\lambda=5$ & $\lambda=10$ & $\lambda=20$ & $\lambda=50$\\
 \midrule
-Baseline & 440 & 540 & 490 & 600 & -- \\
-Grokfast & 1,030 & 1,710 & 1,210 & 1,910 & -- \\
-Paired ratio & 2.7 & 3.0 & 2.3 & 3.1 & -- \\
-\bottomrule
-\end{tabular}
-\par\medskip
-\begin{tabular}{lrrrrr}
-\toprule
-Training fraction (x·y) & 30\% & 40\% & 50\% & 60\% & 70\% \\
-\midrule
-Baseline & 1,000 & 640 & 490 & 340 & 320 \\
-Grokfast & 2,370 & 1,780 & 1,210 & 800 & 2,140 \\
-Paired ratio & 2.4 & 2.4 & 2.3 & 2.5 & 6.0 \\
+$\alpha=0.90$ & 1,360 & 1,630 & 5,890 & 7,090 & -- & --\\
+$\alpha=0.98$ & 1,290 & \textbf{1,210} & 1,810 & -- & -- & --\\
+$\alpha=0.99$ & 1,520 & 1,570 & 2,680 & 3,930 & -- & --\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The fair-comparison result carries over: the tuned baseline is 2.3--3.1× faster on every task that either method solves and at every data size, and more data speeds up both methods. At 70\% training data, Grokfast's three seeds vary widely (900 to 3,960 steps), so we do not read much into its slower median there.
+Table~\ref{tab:tuning} also shows that the EMA filter's effect depends on how weight decay is applied. With Adam + L2 at 0.005--0.01, the filter helps a lot. It speeds grokking up 4.6\x{} at 0.005 and rescues the 0.01 setting, where the baseline does not even fit its training set. With decoupled AdamW decay, it \emph{slows} grokking down by 1.6--2.4\x. One possible explanation, which we did not test, is that with coupled L2 the penalty passes through Adam's normalization together with the loss gradient. Amplifying the loss gradient by up to $1+\lambda$ then weakens the penalty's relative pull, much like using a smaller L2 coefficient. AdamW's decoupled decay is not affected.
 
-x²+xy+y² is a failure case for both methods: no seed reaches 95\% within 20,000 steps (median final validation accuracy 68\% for the baseline, 64\% for Grokfast). The failures look different, though. One baseline seed lost even its training fit (99\% → 57\%, validation 36\%). All Grokfast runs stayed at 100\% training accuracy while validation accuracy crept up (61--72\% at the end) and the weight norm fell steadily. Grokfast may therefore just need a longer budget on this task. Plots for this section are in the repository (\texttt{figures/fig4\_fraction.png}, \texttt{figures/fig5\_operations.png}).
 
-\subsection{4.6 The weight norm does not set the grokking time}
+\subsection{Fast is not the same as stable}
+\label{sec:stability}
+The tuned baseline (AdamW) sometimes lost most of its validation accuracy right after grokking: its worst value within 1,000 steps of grokking was 11.5\%. To check whether fast grokking lasts, we trained the three best configurations of each method for 10,000 steps without early stopping. We first used seeds 100--102, then five held-out seeds, 103--107 (Table~\ref{tab:stab}, Figure~\ref{fig:stab}).
 
-Omnigrok (Liu et al., 2023) explains grokking through the weight norm: training slowly moves the weights from a large-norm memorising solution to a smaller-norm generalising one. If that were the whole story, the filter would speed up grokking by speeding up the decrease in norm. Figure 5 argues against this. With weight decay, the baseline and Grokfast follow the same norm trajectory: the filter does not change how fast the norm shrinks. Yet Grokfast groks at about 1,200 steps, when the norm is near 50, while the baseline only groks at about 5,600 steps, near 20. Without weight decay, both norms grow from their initial value of about 122. Grokfast's norm grows faster, to about 230 when it groks, and it still groks 4× earlier than the baseline, whose norm is about 350 at that point. Whatever the filter does, it does not act by changing the overall scale of the weights. Our data cannot say what it does instead. A natural next step would be to track the Fourier structure of the embeddings (Nanda et al., 2023) for each method.
+\begin{table}[t]
+\centering\small
+\caption{Long runs of the top-3 configurations from Table~\ref{tab:tuning}. ``Stable'': median step after which validation accuracy never again falls below 90\%. Pairs of values give seeds 100--102 / 103--107. Last column: lowest validation accuracy after grokking on seeds 103--107.}
+\label{tab:stab}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccc}
+\toprule
+Configuration & First 95\% & Stable & Lowest after grok\\
+\midrule
+Baseline 1st: AdamW 1, lr $3\cdot10^{-3}$ & 520 / 440 & 9,600 / 9,900 & 6\%\\
+Baseline 2nd: AdamW 3, lr $10^{-3}$ & 840 / 900 & 10,000 / $>$10,000 & 11\%\\
+Baseline 3rd: Adam + L2 0.002, lr $3\cdot10^{-3}$ & 1,040 / 1,190 & 3,600 / \textbf{1,890} & 23\%\\
+Grokfast 1st: Adam + L2 0.005, $\lambda=2$ (official) & 1,500 / 1,580 & 3,200 / 3,000 & 21\%\\
+Grokfast 2nd: AdamW 3, $\lambda=2$ & 880 / 1,160 & 7,200 / 3,300 & 24\%\\
+Grokfast 3rd: Adam + L2 0.002, $\lambda=5$ & 2,340 / 2,690 & \textbf{2,400} / 2,700 & 78\%\\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\begin{figure*}[t]
+The two fastest baseline configurations never settle. Their validation accuracy keeps collapsing to 6--20\% and recovering, and the median run is not stable within 10,000 steps (Figure~\ref{fig:stab}). On held-out seeds, baseline 2nd even ends at a median of 70\% validation accuracy. These repeated collapses look like the slingshot effect \citep{thilak2022slingshot}. The grok-step metric used for tuning cannot see them, because it rewards configurations that touch 95\% early whether or not they stay there.
+
+On seeds 100--102, Grokfast 3rd became stable soonest (2,400 steps, against 3,600 for the best baseline), which suggested that Grokfast's real advantage might be stability. These seeds had also been used for selection, so we re-ran all six configurations on five new seeds. There the order reverses: baseline 3rd becomes stable in 1,890 steps, and the Grokfast configurations in 2,700--3,300. Under a stability criterion, the best configuration of each method becomes stable in roughly 2,000--3,000 steps, and neither method wins consistently. The one stability property that does replicate is the depth of the dips. The slow, small-L2 Grokfast configuration never fell below 78\% after grokking (81\% on the first seeds). Because the stored history is sampled every 100 steps after step 2,000, very short dips can be missed, for both methods alike. Tuned Grokfast-MA looks steadier still. In the 1,000 steps after it grokked, its validation accuracy never fell below 95\% on any test seed, while the tuned baseline fell to 11--59\% and tuned Grokfast-EMA to 61--86\% in the same window (Figure~\ref{fig:tunedmethods}b). We did not run the 10,000-step check for Grokfast-MA.
+
+\begin{figure}[t]
 \centering
-\includegraphics[width=0.8\textwidth]{../figures/fig2_weight_norm.png}
-\caption{Global L2 norm of all parameters in the 2×2 (median over 5 seeds, with the min--max band). Colour: method; dashed: no weight decay; solid: weight decay 0.005. Dots: median grok step.}
-\end{figure*}
+\includegraphics[width=0.9\textwidth]{fig3c_stability_all_seeds.png}
+\caption{Validation (solid) and training (dashed) accuracy of the selected configurations over 8 seeds (100--107), trained for 10,000 steps without early stopping. Lines: medians. Bands: min--max. The baseline's band keeps reaching down after grokking, as individual runs collapse and recover.}
+\label{fig:stab}
+\end{figure}
 
-\section{5 Discussion}
+\subsection{Other tasks and other amounts of data}
+\label{sec:tasks}
+We re-ran the two tuned configurations from Section~\ref{sec:fair} on four other tasks and at five training-set sizes, with 3 seeds each and a 20,000-step budget. Both configurations were chosen on $x\cdot y \bmod 97$ with 50\% training data, so neither method was tuned for the new settings (Table~\ref{tab:tasks}).
 
-\textbf{What the 50× is made of.} Grokfast's headline speed-up is real but compound. Most of it comes from weight decay, which the official comparison adds to the Grokfast runs only. The gradient filter contributes a consistent but smaller factor of 3--5. Once the baseline is tuned with the same care, a plain AdamW configuration reaches 95\% validation accuracy about 3× sooner than the best Grokfast configuration. That holds on held-out test seeds, on four tasks and at five data sizes, and it survives extra tuning for Grokfast. In this setting, Grokfast does not hold up as a way to speed up grokking. Its benefit is largest exactly where the official baseline sits: Adam with coupled L2 and little or no weight decay.
+\begin{table}[t]
+\centering\small
+\caption{Median steps to 95\% validation accuracy for the tuned configurations (--: no seed grokked within 20,000 steps). Ratio: Grokfast steps divided by baseline steps, geometric mean over paired seeds.}
+\label{tab:tasks}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lccccc}
+\toprule
+Task & $x+y$ & $x-y$ & $x\cdot y$ & $x\div y$ & $x^2+xy+y^2$\\
+\midrule
+Baseline & 440 & 540 & 490 & 600 & --\\
+Grokfast & 1,030 & 1,710 & 1,210 & 1,910 & --\\
+Ratio & 2.7 & 3.0 & 2.3 & 3.1 & --\\
+\midrule
+Training fraction ($x\cdot y$) & 30\% & 40\% & 50\% & 60\% & 70\%\\
+\midrule
+Baseline & 1,000 & 640 & 490 & 340 & 320\\
+Grokfast & 2,370 & 1,780 & 1,210 & 800 & 2,140\\
+Ratio & 2.4 & 2.4 & 2.3 & 2.5 & 6.0\\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\textbf{What the filter is still good for.} Grokfast is more forgiving. More of its configurations grok on every seed, it rescues settings where plain Adam + L2 fails to fit, and its slow, small-L2 configuration had the shallowest dips after grokking. A user who cannot afford a careful search might reasonably prefer it. In our data, though, it is never the fastest option.
+The fair-comparison result carries over. The tuned baseline is 2.3--3.1\x{} faster on every task that either method solves and at every data size, and more data speeds up both methods. At 70\% training data, Grokfast's three seeds vary widely (900 to 3,960 steps), so we do not read much into its slower median there.
 
-\textbf{Limitations.} We study one architecture and one task family at small scale, so the conclusions may not transfer to Grokfast's other benchmarks (MNIST, IMDb, QM9). Most cells have 3--5 seeds, enough for the large effects we report but not for small differences such as the possible interaction in Table 2. The tuning grids are coarse (two learning rates or two λ values per regulariser), and we fixed Grokfast's α at 0.98. A finer search might move either method, but the 3× gap is wide compared with the variation within each grid. The stable step depends on its thresholds (95\%/90\%) and on history sampled every 100 steps after step 2,000. Finally, all timings were measured with three runs sharing a GPU, so we compare methods in steps and report the per-step cost separately.
+$x^2+xy+y^2$ is a failure case for both methods: no seed reaches 95\% within 20,000 steps (median final validation accuracy 68\% for the baseline and 64\% for Grokfast). The failures look different, though. One baseline seed lost even its training fit (99\%$\to$57\%, validation 36\%). All Grokfast runs stayed at 100\% training accuracy while validation accuracy crept up (61--72\% at the end) and the weight norm fell steadily. Grokfast may therefore just need a longer budget on this task.
+
+
+\subsection{The weight norm does not set the grokking time}
+Omnigrok \citep{liu2023omnigrok} explains grokking through the weight norm: training slowly moves the weights from a large-norm memorizing solution to a smaller-norm generalizing one. If that were the whole story, the filter would speed up grokking by speeding up the decrease in norm. Figure~\ref{fig:norm} argues against this. With weight decay, the baseline and Grokfast follow the same norm trajectory, so the filter does not change how fast the norm shrinks. Yet Grokfast groks at about 1,200 steps, when the norm is near 50, while the baseline only groks at about 5,600 steps, near 20. Without weight decay, both norms grow from their initial value of about 122. Grokfast's norm grows faster, to about 230 when it groks, and it still groks 4\x{} earlier than the baseline, whose norm is about 350 at that point. Whatever the filter does, it does not act by changing the overall scale of the weights. Our data cannot say what it does instead. A natural next step would be to track the Fourier structure of the embeddings \citep{nanda2023progress} for each method.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.74\textwidth]{fig2_weight_norm.png}
+\caption{Global L2 norm of all parameters in the 2\x2 (median over 5 seeds, with min--max band). Color: method. Dashed: no weight decay. Solid: weight decay 0.005. Dots: median grok step.}
+\label{fig:norm}
+\end{figure}
+
+\section{Discussion}
+\textbf{What the 50\x{} is made of.} Grokfast's headline speed-up is real but compound, and how it splits depends on the filter. For Grokfast-EMA, most of it comes from weight decay, which the official comparison adds to the Grokfast runs only, and the filter contributes a consistent but smaller factor of 3--5. For Grokfast-MA, the filter itself is the main ingredient. Once the baseline is tuned with the same care, a plain AdamW configuration reaches 95\% validation accuracy about 3\x{} sooner than the best Grokfast-EMA configuration and 1.5\x{} sooner than the best Grokfast-MA configuration. That holds on held-out test seeds, on four tasks and at five data sizes, and it survives extra tuning of Grokfast's learning rate, $\alpha$ and $\lambda$. In this setting, neither Grokfast variant holds up as a way to speed up grokking, although Grokfast-MA comes much closer.
+
+\textbf{What the filter is still good for.} Grokfast is more forgiving. More of its configurations grok on every seed (all 12 for Grokfast-MA), it rescues settings where plain Adam + L2 fails to fit, and it dips less after grokking. A user who cannot afford a careful search might reasonably prefer Grokfast-MA, but it is never the fastest option in our data.
+
+\textbf{Limitations.} We study one architecture and one task family at small scale, so the conclusions may not transfer to Grokfast's other benchmarks (MNIST, IMDb, QM9). Most cells have 3--5 seeds, enough for the large effects we report but not for small differences such as the possible interaction in Table~\ref{tab:speedup}. The tuning grids are coarse (two learning rates or two $\lambda$ values per regularizer). A finer search might move either method, but the 3\x{} gap is wide compared with the variation within each grid, and the $\alpha$--$\lambda$ sweep found no faster Grokfast setting. Neither Grokfast variant had its learning rate tuned in the main search. Since the baseline's lead over Grokfast-MA comes from its higher learning rate, a learning-rate search for Grokfast-MA could close the remaining 1.5\x{} gap, and its stability over long training is untested. The stable step depends on its thresholds (95\%/90\%) and on history sampled every 100 steps after step 2,000.
 
 \textbf{Lessons learned.}
+(1) Check what else differs between the two arms of a headline comparison. Here one missing setting accounted for most of a 50\x{} claim for one variant, but not for the other, so each variant needs its own control.
+(2) Never select and evaluate on the same seeds. Our most interesting intermediate finding, that Grokfast is more stable, disappeared on held-out seeds.
+(3) The tuning metric shapes the conclusion: ``first time above 95\%'' favors configurations that spike up and then collapse.
+(4) Cheap experiments make rigor affordable. Each run took minutes, so we could afford paired seeds, held-out seeds and follow-up experiments.
 
-\begin{enumerate}
-\def\labelenumi{\arabic{enumi}.}
-\tightlist
-\item
-  Check what else differs between the two arms of a headline comparison. Here one missing setting accounted for most of a 50× claim.
-\item
-  Never select and evaluate on the same seeds. Our most interesting intermediate finding, that Grokfast is more stable, disappeared on held-out seeds.
-\item
-  The metric used for tuning shapes the conclusion. ``First time above 95\%'' favours configurations that spike up early and then collapse.
-\item
-  Cheap experiments make rigour affordable. Each run took minutes, so we could use paired seeds, censoring-aware statistics and reuse of finished runs. Overall, 216 runs fit into about six GPU-hours.
-\end{enumerate}
+\section*{Individual contributions and acknowledgements}
+\textbf{Zhongbo Liu:} codebase and experiment pipeline, reproduction and the 2\x2 experiments. \textbf{Mengqi Jia:} fair-comparison tuning, stability, task and data-size experiments, figures. \textbf{Peiwen Peng:} Grokfast-MA and $\alpha$--$\lambda$ experiments, analysis and report writing.
 
-\section{Individual contributions and acknowledgements}
+\textbf{External code and AI assistance.} The model architecture and the Grokfast update rules follow the official implementation (\url{https://github.com/ironjr/grokfast}, MIT License). We re-implemented them and checked them with unit tests. We used AI assistants (Claude and ChatGPT) to help write code and check the report.
 
-\begin{itemize}
-\tightlist
-\item
-  \textbf{{[}Name 1{]}:} {[}contribution, to be filled in by the team{]}
-\item
-  \textbf{{[}Name 2{]}:} {[}contribution, to be filled in by the team{]}
-\item
-  \textbf{{[}Name 3{]}:} {[}contribution, to be filled in by the team{]}
-\end{itemize}
-
-\textbf{External code and AI assistance.} The model architecture and the Grokfast update rules follow the official implementation (github.com/ironjr/grokfast, MIT License). We re-implemented them and checked them with unit tests. The code in our repository and a first draft of this report were written with the help of an AI assistant (Claude, Anthropic). The team reviewed and verified the code, the experiments and every reported number, and is responsible for them.
-
-\section{References}
-
-\begin{itemize}
-\tightlist
-\item
-  Choi, D., Shallue, C. J., Nado, Z., Lee, J., Maddison, C. J., and Dahl, G. E. (2019). \href{https://arxiv.org/abs/1910.05446}{On empirical comparisons of optimizers for deep learning}. arXiv:1910.05446.
-\item
-  Kazanskii, M. A. (2026). \href{https://arxiv.org/abs/2607.11666}{How to tame grokking: Representation geometry as a control signal}. arXiv:2607.11666.
-\item
-  Lee, J., Kang, B. G., Kim, K., and Lee, K. M. (2024). \href{https://arxiv.org/abs/2405.20233}{Grokfast: Accelerated grokking by amplifying slow gradients}. arXiv:2405.20233. Code: \href{https://github.com/ironjr/grokfast}{github.com/ironjr/grokfast}.
-\item
-  LessWrong (2025). \href{https://www.lesswrong.com/posts/38RcAQezS2AEcaEGv/a-simple-method-for-accelerating-grokking}{A simple method for accelerating grokking}. Blog post.
-\item
-  Liu, Z., Michaud, E. J., and Tegmark, M. (2023). \href{https://arxiv.org/abs/2210.01117}{Omnigrok: Grokking beyond algorithmic data}. ICLR 2023.
-\item
-  Loshchilov, I. and Hutter, F. (2019). \href{https://arxiv.org/abs/1711.05101}{Decoupled weight decay regularization}. ICLR 2019.
-\item
-  Nanda, N., Chan, L., Lieberum, T., Smith, J., and Steinhardt, J. (2023). \href{https://arxiv.org/abs/2301.05217}{Progress measures for grokking via mechanistic interpretability}. ICLR 2023.
-\item
-  Power, A., Burda, Y., Edwards, H., Babuschkin, I., and Misra, V. (2022). \href{https://arxiv.org/abs/2201.02177}{Grokking: Generalization beyond overfitting on small algorithmic datasets}. arXiv:2201.02177.
-\item
-  Thilak, V., Littwin, E., Zhai, S., Saremi, O., Paiss, R., and Susskind, J. (2022). \href{https://arxiv.org/abs/2206.04817}{The slingshot mechanism: An empirical study of adaptive optimizers and the grokking phenomenon}. arXiv:2206.04817.
-\item
-  Tveit, A., Remseth, B., and Skogvold, A. (2025). \href{https://arxiv.org/abs/2504.16041}{Muon optimizer accelerates grokking}. arXiv:2504.16041.
-\end{itemize}
+\footnotesize
+\renewcommand{\refname}{References}
+\begin{thebibliography}{}
+\bibitem[Choi et~al.(2019)]{choi2019empirical} D.~Choi, C.~J. Shallue, Z.~Nado, J.~Lee, C.~J. Maddison, and G.~E. Dahl. On empirical comparisons of optimizers for deep learning. \emph{arXiv:1910.05446}, 2019.
+\bibitem[Kazanskii(2026)]{kazanskii2026tame} M.~A. Kazanskii. How to tame grokking: Representation geometry as a control signal. \emph{arXiv:2607.11666}, 2026.
+\bibitem[Lee et~al.(2024)]{lee2024grokfast} J.~Lee, B.~G. Kang, K.~Kim, and K.~M. Lee. Grokfast: Accelerated grokking by amplifying slow gradients. \emph{arXiv:2405.20233}, 2024.
+\bibitem[LessWrong(2025)]{lesswrong2025} A simple method for accelerating grokking. LessWrong blog post, 2025. \url{https://www.lesswrong.com/posts/38RcAQezS2AEcaEGv}.
+\bibitem[Liu et~al.(2023)]{liu2023omnigrok} Z.~Liu, E.~J. Michaud, and M.~Tegmark. Omnigrok: Grokking beyond algorithmic data. In \emph{ICLR}, 2023.
+\bibitem[Loshchilov and Hutter(2019)]{loshchilov2019adamw} I.~Loshchilov and F.~Hutter. Decoupled weight decay regularization. In \emph{ICLR}, 2019.
+\bibitem[Nanda et~al.(2023)]{nanda2023progress} N.~Nanda, L.~Chan, T.~Lieberum, J.~Smith, and J.~Steinhardt. Progress measures for grokking via mechanistic interpretability. In \emph{ICLR}, 2023.
+\bibitem[Power et~al.(2022)]{power2022grokking} A.~Power, Y.~Burda, H.~Edwards, I.~Babuschkin, and V.~Misra. Grokking: Generalization beyond overfitting on small algorithmic datasets. \emph{arXiv:2201.02177}, 2022.
+\bibitem[Thilak et~al.(2022)]{thilak2022slingshot} V.~Thilak, E.~Littwin, S.~Zhai, O.~Saremi, R.~Paiss, and J.~Susskind. The slingshot mechanism: An empirical study of adaptive optimizers and the grokking phenomenon. \emph{arXiv:2206.04817}, 2022.
+\bibitem[Tveit et~al.(2025)]{tveit2025muon} A.~Tveit, B.~Remseth, and A.~Skogvold. Muon optimizer accelerates grokking. \emph{arXiv:2504.16041}, 2025.
+\end{thebibliography}
 \end{document}
