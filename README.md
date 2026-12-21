@@ -125,7 +125,7 @@ python -m analysis.summarize results/exp2_factorial --md tables/exp2.md \
     --pair baseline__weight_decay=0 baseline__weight_decay=0.005
 python -m analysis.plot curves  results/exp1_reproduce --out figures/fig1_curves.png
 python -m analysis.plot strip   results/exp2_factorial --x weight_decay --out figures/fig2_factorial.png
-python -m analysis.plot curves  results/exp2_factorial --metric weight_norm --out figures/fig_norm.png
+python -m analysis.plot curves  results/exp2_factorial --metric weight_norm --style weight_decay --out figures/fig2_weight_norm.png
 python -m analysis.plot ranked  results/exp3_tuning --out figures/fig3_tuning.png
 python -m analysis.plot line    results/exp4_fraction --x train_frac --out figures/fig4_fraction.png
 python -m analysis.plot strip   results/exp5_operations --x task --out figures/fig5_operations.png
