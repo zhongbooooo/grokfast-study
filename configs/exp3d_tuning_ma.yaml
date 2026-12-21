@@ -1,0 +1,19 @@
+name: exp3d_tuning_ma
+description: >
+  Equal-budget tuning for Grokfast-MA. Select on validation and evaluate
+  the selected configuration on the fresh seeds used by exp3_final.
+base:
+  task: mul
+  train_frac: 0.5
+  max_steps: 20000
+  patience_steps: 0
+variants:
+  - label: grokfast_ma
+    filter: ma
+    window_size: 100
+    lr: 1.0e-3
+    grid:
+      "optimizer,weight_decay": [[adam, 0.002], [adam, 0.005], [adam, 0.01],
+                                 [adamw, 0.3], [adamw, 1.0], [adamw, 3.0]]
+      lamb: [2.0, 5.0]
+seeds: [0, 1, 2]
