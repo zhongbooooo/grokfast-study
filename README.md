@@ -190,8 +190,8 @@ records its device, runtime and full configuration.
 * The model architecture and the Grokfast update rules follow the official
   code, <https://github.com/ironjr/grokfast> (MIT License, © 2024 Jaerin Lee);
   the filters were re-implemented and are unit-tested against the update rules.
-* Code in this repository was written with the help of an AI assistant
-  (Claude, Anthropic). The team reviewed it and is responsible for it.
+* We used AI assistants (Claude and ChatGPT) to help write code and check
+  the report.
 * Lee et al., *Grokfast: Accelerated Grokking by Amplifying Slow Gradients*, 2024. <https://arxiv.org/abs/2405.20233>
 * Power et al., *Grokking: Generalization Beyond Overfitting on Small Algorithmic Datasets*, 2022. <https://arxiv.org/abs/2201.02177>
 * Liu et al., *Omnigrok: Grokking Beyond Algorithmic Data*, ICLR 2023. <https://arxiv.org/abs/2210.01117>
