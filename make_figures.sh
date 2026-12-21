@@ -25,7 +25,7 @@ if has exp2_factorial; then
 fi
 
 if has exp2b_factorial_ma; then
-  python -m analysis.summarize "$R/exp2b_factorial_ma" --md tables/exp2b.md \
+  python -m analysis.summarize "$R/exp2b_factorial_ma" --md tables/exp2b_factorial_ma.md \
     --pair baseline__weight_decay=0.01 grokfast_ma__weight_decay=0.01 \
     --pair baseline__weight_decay=0 grokfast_ma__weight_decay=0
   python -m analysis.plot strip "$R/exp2b_factorial_ma" --x weight_decay --out figures/fig2b_factorial_ma.png
@@ -70,8 +70,18 @@ if has exp5_operations; then
 fi
 
 if has exp5b_grokfast_hparams; then
-  python -m analysis.summarize "$R/exp5b_grokfast_hparams" --md tables/exp5b.md
-  python -m analysis.plot heatmap "$R/exp5b_grokfast_hparams" --x lamb --y alpha --out figures/fig5b_hparams.png
+  python -m analysis.summarize "$R/exp5b_grokfast_hparams" --md tables/exp5b_grokfast_hparams.md
+  python -m analysis.plot heatmap "$R/exp5b_grokfast_hparams" --x lamb --y alpha --out figures/exp5b_heatmap.png
+fi
+
+if has exp3d_tuning_ma; then
+  python -m analysis.summarize "$R/exp3d_tuning_ma" --md tables/exp3d_tuning_ma.md
+fi
+
+if has exp3d_final_ma && has exp3_final; then
+  python -m analysis.summarize "$R/exp3_final" "$R/exp3d_final_ma" --metric step_test95 --md tables/exp3d_final_ma.md \
+    --pair grokfast_ma_tuned baseline_tuned --pair grokfast_ema_tuned grokfast_ma_tuned
+  python analysis/plot_tuned_methods.py "$R" figures/fig_tuned_methods.png
 fi
 
 if compgen -G "$R/heldout/exp3c_stability/*.json" > /dev/null; then
